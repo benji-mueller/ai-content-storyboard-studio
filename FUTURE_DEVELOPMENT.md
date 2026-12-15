@@ -2,7 +2,7 @@
 # Future Development
 
 **Project:** AI Content & Storyboard Studio
-**Version:** 0.1
+**Version:** 0.2
 **Created:** 2026-12-14
 
 ## 1. Purpose
@@ -38,6 +38,10 @@ All ideas below are exploratory and are not commitments to implementation.
 | F17 | Reusable system contracts | Develop flexible, topic-independent data structures. |
 | F18 | Industry-specific rules | Configure domain-specific factual, safety and quality requirements. |
 | F19 | Batch processing | Process multiple content assignments within one controlled workflow. |
+| F20 | AI-assisted learning objective development | Explore how AI could help develop or refine learning objectives while keeping Python responsible for the final accepted value. |
+| F21 | Scene-level source references | Support richer references for individual scenes, including document pages, passages and direct PDF links. |
+| F22 | Educational feasibility assessment | Assess whether a storyboard is educationally feasible based on learning objectives, audience and duration. |
+| F23 | Configurable responsibility allocation | Configure how responsibilities are divided between Python and AI for different use cases and industries. |
 
 ## 3. Potential Professional Applications
 

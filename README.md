@@ -3,8 +3,8 @@
 
 AI-powered transformation of technical and educational information into structured, audience-specific storyboards for media production.
 
-**Version:** 0.1
-**Status:** Day 2 implementation complete; LLM workflow planned for Day 3
+**Version:** 0.2
+**Status:** Version 0.2 contracts approved; LLM workflow planned for Day 3
 **Project:** Ironhack AI Consulting & Integration – Week 3
 
 ## 1. The Problem

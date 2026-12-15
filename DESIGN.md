@@ -2,9 +2,9 @@
 # System Design
 
 **Project:** AI Content & Storyboard Studio
-**Version:** 0.1
-**Date:** 2026-12-14
-**Status:** Day 2 implementation documented; LLM workflow planned for Day 3
+**Version:** 0.2
+**Date:** 2026-12-15
+**Status:** Version 0.2 contracts approved; Day 2 implementation documented
 
 ## 1. Design Principles
 
@@ -51,11 +51,11 @@ flowchart TD
 
 Python controls the complete workflow.
 
-The Day 2 implementation loads local JSON, validates it with Pydantic and delivers a manually prepared storyboard fixture to Notion. The LLM transformation and output validation are planned for Day 3.
+The Day 2 implementation loads local JSON, validates it with Pydantic and delivers a manually prepared storyboard fixture to Notion. The v0.2 contract changes are documented now; the LLM transformation and output validation are planned for Day 3.
 
 ### Day 2 implementation status
 
-`src/input_validation.py` provides source loading and strict Pydantic validation. Required strings cannot be empty, `content_format` must be `video_tutorial`, and `duration_seconds` uses `StrictInt` with a positive-value constraint, so strings are not automatically converted.
+`src/input_validation.py` provides source loading and strict Pydantic validation. Required strings cannot be empty, `content_format` must be `video_tutorial`, and `duration_seconds` uses `StrictInt` with a positive-value constraint, so strings are not automatically converted. The current `source_content` is a paraphrased extract from the Sony manual, not necessarily verbatim manual text.
 
 `src/notion_client.py` uses Notion API version `2025-09-03`. The verified Notion properties are:
 
@@ -128,6 +128,7 @@ Risks:
 - Incorrect scene durations.
 - Invented factual information.
 - Insufficient source information.
+- Missing or invalid scene-level source quotes.
 
 Controls:
 
@@ -138,9 +139,11 @@ Controls:
 - Insufficient information handling.
 - Human factual review.
 
+The v0.2 contract requires Python to verify that every non-null scene source_quote is an exact substring of source_content. Quote matching improves traceability but does not guarantee factual accuracy. Python must also preserve the original input learning objective in the final output record.
+
 Structural validation does not guarantee factual accuracy.
 
-LLM transformation and output validation are planned for Day 3 and have not yet been implemented.
+LLM transformation, source-quote validation and complete output validation are planned for Day 3 and have not yet been implemented.
 
 ### Boundary 4 – Python to Notion API
 
@@ -224,6 +227,7 @@ API failures must be reported clearly. Uncertain delivery outcomes must not trig
 | S08 | Duplicate prevention | Sequential duplicate check implemented; concurrency protection not guaranteed |
 | S09 | Failure handling | All six required failure scenarios handled |
 | S10 | Reproducibility | Day 2 environment and commands documented |
+| S11 | Scene source traceability | Planned Day 3 exact-substring validation for non-null source quotes |
 
 These are proposed targets. Results must be verified during implementation and testing.
 
@@ -237,6 +241,7 @@ These are proposed targets. Results must be verified during implementation and t
 | F04 | Missing LLM output field | Reject response |
 | F05 | Destination API failure | Report failure |
 | F06 | Duplicate source assignment | Prevent duplicate record |
+| F07 | Missing or invalid scene source quote | Reject response before Notion delivery |
 
 Additional tests should cover insufficient source information, incorrect scene durations, unsupported category values and LLM API failures.
 
@@ -350,7 +355,7 @@ Future ideas must be documented rather than implemented during the current proje
 
 ## 13. Design Status
 
-Version 0.1 now documents the completed Day 2 source-loading, input-validation and Notion-connection work. The LLM and end-to-end workflow remain planned work.
+Version 0.2 documents the approved contract refinements and the completed Day 2 source-loading, input-validation and Notion-connection work. The LLM and end-to-end workflow remain planned work.
 
 Architecture, contracts and implementation details may be refined based on testing.
 

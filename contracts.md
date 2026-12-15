@@ -2,9 +2,9 @@
 # System Contracts
 
 **Project:** AI Content & Storyboard Studio
-**Version:** 0.1
-**Date:** 2026-12-14
-**Status:** Initial design – subject to testing and refinement
+**Version:** 0.2
+**Date:** 2026-12-15
+**Status:** Refined contracts – approved for Day 3 implementation
 
 ## 1. Overview
 
@@ -26,7 +26,7 @@ Local JSON files containing selected factual source material and a creative brie
 
 The initial source material is based on the Sony Alpha 7R III instruction manual (ILCE-7RM3).
 
-Source material is manually prepared for Version 1. Automated extraction from PDFs, websites and other media is outside the current scope.
+Source material is manually prepared for Version 1. The current `source_content` is a paraphrased extract from the Sony manual, not necessarily verbatim manual text. Automated extraction from PDFs, websites and other media is outside the current scope.
 
 ## 1.2 Input Format
 
@@ -67,9 +67,13 @@ The source_id is an internal identifier for the source material, not a manufactu
 - Required fields must be present.
 - Required text fields must not be empty.
 - Field types must match the contract.
-- duration_seconds must be a positive integer.
+- duration_seconds must be a strictly positive integer validated with Pydantic `StrictInt`; strings and other values must not be automatically converted.
 - The only supported content_format in Version 1 is video_tutorial.
-- Duplicate assignments must not create duplicate destination records.
+- `project_id` is the unique assignment identifier.
+- Duplicate checking occurs after input validation and before calling the LLM.
+- Notion stores successfully processed project IDs and is queried again immediately before page creation.
+- The same source material and `source_id` may be reused for different project IDs.
+- Duplicate checking supports sequential execution but does not guarantee protection against concurrent submissions.
 - Invalid input must be rejected before calling the LLM.
 
 The same source material may be reused for different creative briefs with different project IDs.
@@ -178,7 +182,6 @@ The LLM must return structured JSON.
 |---|---|---|
 | status | String | Yes |
 | title | String or null | Yes |
-| learning_objective | String or null | Yes |
 | scenes | Array of scene objects | Yes |
 | warnings | Array of strings | Yes |
 
@@ -193,6 +196,7 @@ The LLM must return structured JSON.
 | visual_direction | String | Yes |
 | narration | String | Yes |
 | on_screen_text | String | Yes |
+| source_quote | String or null | Yes |
 
 ## 2.4 Allowed Category Values
 
@@ -241,19 +245,22 @@ All factual information must be grounded in the supplied source material.
 
 For status success:
 
-- title and learning_objective must be non-empty strings.
+- title must be a non-empty string.
 - At least one scene must be present.
 - All required scene fields must be present.
 - Scene numbers must be sequential, starting at 1.
 - Scene durations must be positive integers.
 - Total scene duration must equal the requested duration.
 - Shot types must use allowed category values.
-- The generated learning objective must remain consistent with the original brief.
+- Scenes containing factual claims or technical instructions must provide a non-empty source_quote.
+- Purely creative scenes without factual claims may use null for source_quote.
+- Python must verify that every non-null source_quote is an exact substring of source_content.
+- Missing or invalid source quotes must cause validation failure.
+- Quote matching improves traceability but does not guarantee factual accuracy.
 
 For status insufficient_information:
 
 - title must be null.
-- learning_objective must be null.
 - scenes must be an empty array.
 - warnings must contain at least one explanation.
 
@@ -265,7 +272,6 @@ Structural validation does not guarantee factual accuracy or creative quality. H
 {
   "status": "success",
   "title": "Your first photograph",
-  "learning_objective": "Take a photograph using Intelligent Auto mode.",
   "scenes": [
     {
       "scene_number": 1,
@@ -274,7 +280,8 @@ Structural validation does not guarantee factual accuracy or creative quality. H
       "shot_type": "medium_shot",
       "visual_direction": "Presenter introduces the camera.",
       "narration": "Let's take your first photograph.",
-      "on_screen_text": "Getting started"
+      "on_screen_text": "Getting started",
+      "source_quote": null
     },
     {
       "scene_number": 2,
@@ -283,7 +290,8 @@ Structural validation does not guarantee factual accuracy or creative quality. H
       "shot_type": "close_up",
       "visual_direction": "Show the mode dial and lock release button.",
       "narration": "Hold the lock release button and select Intelligent Auto.",
-      "on_screen_text": "Intelligent Auto"
+      "on_screen_text": "Intelligent Auto",
+      "source_quote": "Select Intelligent Auto mode using the mode dial and its lock release button."
     },
     {
       "scene_number": 3,
@@ -292,7 +300,8 @@ Structural validation does not guarantee factual accuracy or creative quality. H
       "shot_type": "over_the_shoulder",
       "visual_direction": "Demonstrate framing using the camera monitor.",
       "narration": "Frame your subject and adjust the zoom if using a zoom lens.",
-      "on_screen_text": "Frame your subject"
+      "on_screen_text": "Frame your subject",
+      "source_quote": "Compose the image using the viewfinder or monitor. Adjust the zoom if a zoom lens is attached."
     },
     {
       "scene_number": 4,
@@ -301,7 +310,8 @@ Structural validation does not guarantee factual accuracy or creative quality. H
       "shot_type": "close_up",
       "visual_direction": "Show the shutter button being pressed halfway.",
       "narration": "Press halfway and wait for the focus indicator.",
-      "on_screen_text": "Half press to focus"
+      "on_screen_text": "Half press to focus",
+      "source_quote": "Press the shutter button halfway to focus."
     },
     {
       "scene_number": 5,
@@ -310,7 +320,8 @@ Structural validation does not guarantee factual accuracy or creative quality. H
       "shot_type": "close_up",
       "visual_direction": "Demonstrate pressing the shutter button fully.",
       "narration": "Now press the shutter button all the way down.",
-      "on_screen_text": "Capture your image"
+      "on_screen_text": "Capture your image",
+      "source_quote": "press the shutter button fully to take the photograph."
     }
   ],
   "warnings": []
@@ -325,7 +336,6 @@ This is an illustrative response, not an actual API-generated result.
 {
   "status": "insufficient_information",
   "title": null,
-  "learning_objective": null,
   "scenes": [],
   "warnings": [
     "The provided source material does not contain instructions for recording 4K video."
@@ -351,9 +361,13 @@ Each successful assignment creates one storyboard page in the database.
 - Method: POST
 - API: Notion API
 - Authentication: Integration token stored in an environment variable
-- Planned endpoint: /v1/pages
+- API version: 2025-09-03
+- Endpoints used by the Day 2 client:
+  - GET `/v1/data_sources/{data_source_id}` for the connection test.
+  - POST `/v1/data_sources/{data_source_id}/query` for duplicate checks.
+  - POST `/v1/pages` for storyboard page creation.
 
-The exact API version, request payload and database property mapping will be confirmed during implementation.
+The client uses the verified database property names and types documented below.
 
 ## 3.3 Final Output Record
 
@@ -388,8 +402,16 @@ The original learning objective is preserved in the destination record.
 - created_at must be generated by Python.
 - Original identifiers and source references must remain unchanged.
 - Scene objects must follow the LLM Contract.
+- Every scene must contain source_quote as a string or null.
+- Every non-null source_quote must be an exact substring of the original source_content.
 - Total scene duration must match the requested duration.
 - Only successful and validated LLM responses may be delivered.
+- `project_id` is the unique assignment identifier.
+- Python must check for duplicates after input validation and before calling the LLM.
+- The Notion client must retain its duplicate check immediately before page creation.
+- Notion stores successfully processed project IDs.
+- The same `source_id` may be reused for different project IDs.
+- This approach supports sequential execution but does not guarantee protection against concurrent submissions.
 - Duplicate assignments must not create additional records.
 - Successful delivery must be confirmed by the destination API.
 
@@ -397,15 +419,21 @@ The original learning objective is preserved in the destination record.
 
 ### Database Properties
 
-- Storyboard title
-- Project ID
-- Source ID
-- Target audience
-- Content format
-- Language
-- Duration
-- Status
-- Created at
+| Property name | Notion type |
+|---|---|
+| Title | title |
+| Project ID | rich_text |
+| Source ID | rich_text |
+| Source Title | rich_text |
+| Source Reference | rich_text |
+| Source Pages | rich_text |
+| Target Audience | rich_text |
+| Learning Objective | rich_text |
+| Content Format | select |
+| Language | select |
+| Duration (seconds) | number |
+| Status | select |
+| Created At | date |
 
 ### Page Content
 
@@ -416,6 +444,7 @@ The original learning objective is preserved in the destination record.
 - Visual direction
 - Narration
 - On-screen text
+- Source quote for each scene, when provided; this is required in the planned v0.2 scene-content update
 - Warnings
 - Human review notice
 
@@ -444,7 +473,8 @@ The following example represents our internal output record before it is convert
       "shot_type": "close_up",
       "visual_direction": "Show the mode dial, camera monitor and shutter button.",
       "narration": "Hold the lock release button and select Intelligent Auto. Frame your subject. Press the shutter halfway to focus, then fully to take the photograph.",
-      "on_screen_text": "Intelligent Auto - Frame - Focus - Capture"
+      "on_screen_text": "Intelligent Auto - Frame - Focus - Capture",
+      "source_quote": "Select Intelligent Auto mode using the mode dial and its lock release button. Compose the image using the viewfinder or monitor. Adjust the zoom if a zoom lens is attached. Press the shutter button halfway to focus. When the focus indicator lights up, press the shutter button fully to take the photograph."
     }
   ],
   "warnings": [],
@@ -472,6 +502,7 @@ Rejection reasons:
 - Missing source identifiers and metadata.
 - Missing required creative brief fields.
 - No storyboard scenes.
+- Missing required scene source_quote information.
 - Total scene duration does not match the requested duration.
 - Invalid status.
 
@@ -526,7 +557,7 @@ If a destination request times out and its outcome is uncertain, check whether t
 | Version | Date | Changes |
 |---|---|---|
 | 0.1 | 2026-12-14 | Initial design of Input, LLM and Output Contracts |
-| 0.2 | TBD | Refinements based on implementation and testing |
+| 0.2 | 2026-12-15 | Removed learning_objective from the LLM response, added scene-level source quotes, clarified duplicate prevention, StrictInt validation, and the implemented Notion API mapping |
 | 1.0 | TBD | Final tested contracts for project submission |
 
 All contract changes must be documented and approved by the project owner.

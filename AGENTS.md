@@ -2,8 +2,8 @@
 # AGENTS.md
 
 **Project:** AI Content & Storyboard Studio
-**Version:** 0.1
-**Date:** 2026-12-14
+**Version:** 0.2
+**Date:** 2026-12-15
 **Context:** Ironhack – Week 3, Project 1: System Contracts and AI Integration
 
 ## 1. Project Purpose
@@ -35,7 +35,13 @@ Follow the input, LLM and output contracts defined in `contracts.md`.
 
 The LLM is responsible only for transforming source material and creative briefs into structured storyboards.
 
-Python is responsible for validation, identifiers, calculations, workflow control, duplicate prevention, API communication and error handling.
+Python is responsible for validation, identifiers, calculations, workflow control, duplicate prevention, API communication and error handling. Python must preserve the original input learning objective unchanged in the final output record.
+
+Every scene must include a `source_quote` field containing a string or null. Scenes with factual claims or technical instructions require a non-empty quote. Python must verify that every non-null quote is an exact substring of `source_content`; missing or invalid quotes must be rejected. Quote matching improves traceability but does not guarantee factual accuracy.
+
+The current `source_content` is a paraphrased extract from the Sony manual and is not necessarily verbatim manual text.
+
+Duplicate checking must occur after input validation and before calling the LLM. The Notion client must retain its duplicate check before creating a Notion page. Notion stores successfully processed `project_id` values. The same `source_id` may be reused for different project IDs. This supports sequential execution but does not guarantee protection against concurrent submissions.
 
 The LLM must not invent technical facts, product specifications, operating instructions or source references.
 
@@ -117,6 +123,8 @@ These commands must be verified and updated during implementation.
 - Missing LLM output fields are handled.
 - Destination API failures are handled.
 - Duplicate source records are handled.
+- Scene-level source quotes are validated against the original source content.
+- The original learning objective is preserved in the final output record.
 - Invalid results are never delivered to Notion.
 - Successful and failed runs are documented.
 - README and setup instructions are complete.
