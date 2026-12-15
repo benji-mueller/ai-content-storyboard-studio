@@ -4,7 +4,7 @@
 AI-powered transformation of technical and educational information into structured, audience-specific storyboards for media production.
 
 **Version:** 0.1
-**Status:** In development
+**Status:** Day 2 implementation complete; LLM workflow planned for Day 3
 **Project:** Ironhack AI Consulting & Integration – Week 3
 
 ## 1. The Problem
@@ -29,7 +29,7 @@ Each storyboard contains:
 - Source references.
 - Warnings, where applicable.
 
-Validated storyboards are automatically delivered to a Notion database for human review and further development.
+The Day 2 Notion client delivers validated output-record fixtures to a Notion database for human review and further development. LLM-generated storyboard delivery is planned for Day 3.
 
 ## 3. Initial Use Case
 
@@ -50,16 +50,16 @@ The application is designed around a reusable data structure rather than camera-
 ```mermaid
 flowchart TD
     A[Source Material and Creative Brief] --> B[Local JSON]
-    B --> C[Python Input Validation]
-    C --> D[OpenAI API]
-    D --> E[Structured Storyboard]
-    E --> F[Python Output Validation]
-    F --> G[Notion API]
-    G --> H[Notion Storyboard Database]
-    H --> I[Human Review]
+    B --> C[Strict Pydantic Input Validation]
+    C --> D[Notion Duplicate Check]
+    D --> E[Notion Storyboard Database]
+    E --> F[Human Review]
+    C -. Planned Day 3 .-> G[LLM Transformation]
+    G -. Planned Day 3 .-> H[Output Validation]
+    H -. Planned Day 3 .-> D
 ```
 
-Python controls the workflow. The LLM performs one defined creative transformation.
+Day 2 implements local source loading, strict input validation and the Notion destination client. The LLM transformation and output validation remain planned Day 3 work.
 
 For detailed architecture, trust boundaries and validation rules, see `DESIGN.md` and `contracts.md`.
 
@@ -69,7 +69,7 @@ For detailed architecture, trust boundaries and validation rules, see `DESIGN.md
 |---|---|
 | Python | Application logic and integration |
 | JSON | Structured data exchange |
-| Pydantic | Input and output validation |
+| Pydantic | Strict input validation; output validation planned for Day 3 |
 | OpenAI API | Storyboard generation |
 | Notion API | Destination system |
 | Pytest | Automated testing |
@@ -105,7 +105,7 @@ ai-content-storyboard-studio/
 └── evidence/
 ```
 
-The repository structure is planned and will be completed during implementation.
+The repository contains the Day 2 source loader, input validator, Notion client, examples and integration evidence.
 
 ## 8. Documentation
 
@@ -120,11 +120,25 @@ The repository structure is planned and will be completed during implementation.
 | tests/ | Automated tests |
 | evidence/ | Evidence of successful and failed runs |
 
+The four JSON files in `examples/` are manually prepared test fixtures:
+
+| File | Purpose | Status |
+|---|---|---|
+| `input_valid.json` | Valid source material and creative brief | Test fixture |
+| `input_invalid.json` | Missing fields and invalid duration type | Rejection test fixture |
+| `llm_response.json` | Contract-shaped storyboard response | Manually prepared fixture, not an actual LLM response |
+| `output_record.json` | Contract-shaped final output record | Manually prepared fixture, not an actual generated delivery |
+
+Day 2 evidence includes:
+
+- `evidence/day2_notion_connection.txt` — successful connection test.
+- `evidence/day2_duplicate_rejection.txt` — duplicate assignment rejection.
+- `evidence/day2_notion_storyboard.webp` — delivered storyboard view.
+- `evidence/day2_notion_response.json` — original successful POST response with Notion identifiers and the private page URL anonymized for public sharing.
+
 ## 9. Installation and Setup
 
-Implementation is currently in progress.
-
-Planned setup:
+Setup:
 
 ```bash
 python -m venv .venv
@@ -140,25 +154,43 @@ Required environment variables:
 
 API credentials must never be committed to the repository.
 
-## 10. Running the Application
+## 10. Running Day 2 Tests
 
-Planned execution command:
-
-```bash
-python -m src.integration examples/input_valid.json
-```
-
-Planned test command:
+Validate the valid input fixture:
 
 ```bash
-python -m pytest tests/
+python -m src.input_validation examples/input_valid.json
 ```
 
-These commands will be verified and updated during development.
+Validate the invalid input fixture and confirm that it is rejected:
+
+```bash
+python -m src.input_validation examples/input_invalid.json
+```
+
+Test the Notion connection manually:
+
+```bash
+python -m src.notion_client --connection-test
+```
+
+Deliver the storyboard fixture to Notion:
+
+```bash
+python -m src.notion_client --deliver examples/output_record.json
+```
+
+The Day 2 Notion connection succeeded with HTTP status 200, and the storyboard fixture was delivered successfully. The Notion client uses API version `2025-09-03`.
 
 ## 11. Project Scope
 
-Version 1 focuses on a single reliable integration:
+Day 2 currently covers:
+
+Local JSON → Strict Pydantic Input Validation → Notion Duplicate Check → Notion Storyboard Page
+
+The Notion client uses `project_id` as the unique assignment identifier and stores processed project IDs in Notion itself. The same `source_id` can be reused for different projects. Duplicate checking works for sequential executions, but it does not guarantee protection against concurrent requests.
+
+The complete target workflow remains:
 
 Local JSON → OpenAI → Validated Storyboard → Notion
 
@@ -185,13 +217,21 @@ The manual is used as reference material for educational test assignments. Sony 
 
 This is an independent educational project and is not affiliated with Sony.
 
-## 14. Future Development
+## 14. Planned Day 3 Improvements
+
+- Source quote validation for individual scenes.
+- Python preserving the original learning objective.
+- Implement the LLM transformation and output validation.
+- Complete the end-to-end integration.
+- Automatically save API responses as evidence.
+
+## 15. Future Development
 
 Potential extensions include automated source processing, visual storyboards, additional content formats, Figma integration and comparative workflow efficiency studies.
 
 See `FUTURE_DEVELOPMENT.md` for the complete backlog.
 
-## 15. About
+## 16. About
 
 Developed by Benji Müller as part of the Ironhack AI Consulting & Integration Bootcamp, December 2026.
 

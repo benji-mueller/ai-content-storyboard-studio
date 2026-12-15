@@ -1,0 +1,255 @@
+{
+  "object": "page",
+  "id": "notion-page-id-redacted",
+  "created_time": "2026-12-15T13:55:00.000Z",
+  "last_edited_time": "2026-12-15T13:55:00.000Z",
+  "created_by": {
+    "object": "user",
+    "id": "notion-user-id-redacted"
+  },
+  "last_edited_by": {
+    "object": "user",
+    "id": "notion-user-id-redacted"
+  },
+  "cover": null,
+  "icon": null,
+  "parent": {
+    "type": "data_source_id",
+    "data_source_id": "notion-data-source-id-redacted",
+    "database_id": "notion-database-id-redacted"
+  },
+  "in_trash": false,
+  "is_archived": false,
+  "is_locked": false,
+  "properties": {
+    "Source Reference": {
+      "id": "notion-property-id-source-reference-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "47287794M.pdf",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "47287794M.pdf",
+          "href": null
+        }
+      ]
+    },
+    "Source Pages": {
+      "id": "notion-property-id-source-pages-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "30 (GB)",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "30 (GB)",
+          "href": null
+        }
+      ]
+    },
+    "Learning Objective": {
+      "id": "notion-property-id-learning-objective-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "Take a photograph using Intelligent Auto mode.",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "Take a photograph using Intelligent Auto mode.",
+          "href": null
+        }
+      ]
+    },
+    "Duration (seconds)": {
+      "id": "notion-property-id-duration-redacted",
+      "type": "number",
+      "number": 60
+    },
+    "Language": {
+      "id": "notion-property-id-language-redacted",
+      "type": "select",
+      "select": {
+        "id": "notion-select-option-id-language-english-redacted",
+        "name": "English",
+        "color": "blue"
+      }
+    },
+    "Created At": {
+      "id": "notion-property-id-created-at-redacted",
+      "type": "date",
+      "date": {
+        "start": "2026-12-15T12:00:00.000+00:00",
+        "end": null,
+        "time_zone": null
+      }
+    },
+    "Project ID": {
+      "id": "notion-property-id-project-id-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "PROJECT-001",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "PROJECT-001",
+          "href": null
+        }
+      ]
+    },
+    "Status": {
+      "id": "notion-property-id-status-redacted",
+      "type": "select",
+      "select": {
+        "id": "notion-select-option-id-status-draft-redacted",
+        "name": "draft",
+        "color": "purple"
+      }
+    },
+    "Content Format": {
+      "id": "notion-property-id-content-format-redacted",
+      "type": "select",
+      "select": {
+        "id": "notion-select-option-id-content-format-video-tutorial-redacted",
+        "name": "video_tutorial",
+        "color": "blue"
+      }
+    },
+    "Source Title": {
+      "id": "notion-property-id-source-title-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "Sony Alpha 7R III Instruction Manual",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "Sony Alpha 7R III Instruction Manual",
+          "href": null
+        }
+      ]
+    },
+    "Source ID": {
+      "id": "notion-property-id-source-id-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "SONY-001",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "SONY-001",
+          "href": null
+        }
+      ]
+    },
+    "Target Audience": {
+      "id": "notion-property-id-target-audience-redacted",
+      "type": "rich_text",
+      "rich_text": [
+        {
+          "type": "text",
+          "text": {
+            "content": "Photography beginners",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "Photography beginners",
+          "href": null
+        }
+      ]
+    },
+    "Title": {
+      "id": "notion-property-id-title-redacted",
+      "type": "title",
+      "title": [
+        {
+          "type": "text",
+          "text": {
+            "content": "Your first photograph",
+            "link": null
+          },
+          "annotations": {
+            "bold": false,
+            "italic": false,
+            "strikethrough": false,
+            "underline": false,
+            "code": false,
+            "color": "default"
+          },
+          "plain_text": "Your first photograph",
+          "href": null
+        }
+      ]
+    }
+  },
+  "url": "https://www.notion.so/redacted-private-page-url",
+  "public_url": null,
+  "archived": false,
+  "request_id": "notion-request-id-redacted"
+}
