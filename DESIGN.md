@@ -4,7 +4,7 @@
 **Project:** AI Content & Storyboard Studio
 **Version:** 0.2
 **Date:** 2026-12-15
-**Status:** Version 0.2 contracts approved; Day 2 implementation documented
+**Status:** Day 3 LLM integration and validation documented; end-to-end work remains
 
 ## 1. Design Principles
 
@@ -24,8 +24,8 @@
 |---|---|
 | Local JSON | Source material and creative brief |
 | Python | Workflow control and system integration |
-| Pydantic | Strict input validation implemented; output validation planned for Day 3 |
-| OpenAI API | Creative storyboard transformation |
+| Pydantic | Strict input and contextual output validation |
+| OpenAI API | Configurable structured storyboard transformation |
 | Notion API | Delivery of validated storyboards |
 | Notion database | Storage and organisation |
 | Human reviewer | Factual and creative quality control |
@@ -51,7 +51,7 @@ flowchart TD
 
 Python controls the complete workflow.
 
-The Day 2 implementation loads local JSON, validates it with Pydantic and delivers a manually prepared storyboard fixture to Notion. The v0.2 contract changes are documented now; the LLM transformation and output validation are planned for Day 3.
+Day 2 implemented local JSON loading, strict input validation and the Notion client. Day 3 implemented the reusable system prompt, structured OpenAI transformation, Pydantic response validation and contextual source-quote validation.
 
 ### Day 2 implementation status
 
@@ -76,6 +76,8 @@ The Day 2 implementation loads local JSON, validates it with Pydantic and delive
 | Created At | date |
 
 The client queries Notion for an existing `project_id` before page creation. Notion is the persistent store for processed project IDs. Duplicate checking works for sequential executions, but concurrent requests could still pass the check before either creates a page. A different project ID may reuse the same `source_id`.
+
+The early duplicate check before the LLM request and complete end-to-end workflow are still remaining tasks.
 
 ## 4. Trust Boundaries
 
@@ -118,6 +120,8 @@ Controls:
 - Never include API credentials in the prompt.
 - Treat source material as data, not system instructions.
 
+Day 3 uses `prompts/storyboard_system_prompt.txt`, sends only the contract-approved transformation fields, supports configurable `OPENAI_MODEL`, and provides a credential-free dry-run mode.
+
 ### Boundary 3 – OpenAI API to Python
 
 Risks:
@@ -139,11 +143,11 @@ Controls:
 - Insufficient information handling.
 - Human factual review.
 
-The v0.2 contract requires Python to verify that every non-null scene source_quote is an exact substring of source_content. Quote matching improves traceability but does not guarantee factual accuracy. Python must also preserve the original input learning objective in the final output record.
+The v0.2 contract requires Python to verify that every non-null scene source_quote is an exact substring of source_content. The first live response was rejected because scene 4 contained an invalid quote; the diagnostic now displays the rejected value with `repr()`. A second request using the same model, prompt and input passed validation. Quote matching improves traceability but does not guarantee factual accuracy. Python preserves the original input learning objective in the final output record.
 
 Structural validation does not guarantee factual accuracy.
 
-LLM transformation, source-quote validation and complete output validation are planned for Day 3 and have not yet been implemented.
+The successful live response is preserved in `evidence/day3_llm_response.json`. Two requests are insufficient to establish a meaningful model failure rate, and human review remains necessary.
 
 ### Boundary 4 – Python to Notion API
 
@@ -178,7 +182,8 @@ Day 2 completed a successful read-only Notion connection test with HTTP status 2
 | Creative concepts | No | Yes | Review |
 | Narration | No | Yes | Review |
 | Duration calculation | Yes | No | No |
-| Output validation | Planned Day 3 | No | No |
+| Output validation | Yes | No | No |
+| LLM transformation | Yes | Yes | Review |
 | API communication | Yes | No | No |
 | Error handling | Yes | No | No |
 | Factual verification | No | No | Yes |
@@ -219,15 +224,15 @@ API failures must be reported clearly. Uncertain delivery outcomes must not trig
 |---|---|---|
 | S01 | Valid input processing | All valid test inputs pass input validation |
 | S02 | Invalid input rejection | All invalid test inputs rejected before LLM call |
-| S03 | Structured LLM response | Planned Day 3 |
-| S04 | Output schema compliance | Planned Day 3 |
+| S03 | Structured LLM response | First successful live response preserved in evidence |
+| S04 | Output schema compliance | Successful independent validation completed |
 | S05 | Scene duration accuracy | Exact match with requested duration |
 | S06 | Notion integration | Confirmed successful Day 2 fixture delivery |
 | S07 | Source traceability | All delivered records traceable |
 | S08 | Duplicate prevention | Sequential duplicate check implemented; concurrency protection not guaranteed |
-| S09 | Failure handling | All six required failure scenarios handled |
-| S10 | Reproducibility | Day 2 environment and commands documented |
-| S11 | Scene source traceability | Planned Day 3 exact-substring validation for non-null source quotes |
+| S09 | Failure handling | Comprehensive testing remains |
+| S10 | Reproducibility | Day 2 and Day 3 commands documented |
+| S11 | Scene source traceability | Exact-substring validation implemented; factual support still requires human review |
 
 These are proposed targets. Results must be verified during implementation and testing.
 
@@ -331,12 +336,14 @@ A comparative workflow efficiency study is recorded in FUTURE_DEVELOPMENT.md.
 
 Future ideas must be documented rather than implemented during the current project.
 
-## Planned Day 3 Improvements
+## Remaining Implementation Tasks
 
-- Source quote validation for individual scenes.
-- Python preserving the original learning objective.
-- LLM transformation and output validation.
 - Complete end-to-end integration.
+- Early duplicate detection before the LLM request.
+- Display source quotes in Notion.
+- Automatic evidence collection.
+- Comprehensive failure testing.
+- Final presentation.
 - Automatic saving of API responses as evidence.
 
 ## 12. Design Decisions
@@ -355,7 +362,7 @@ Future ideas must be documented rather than implemented during the current proje
 
 ## 13. Design Status
 
-Version 0.2 documents the approved contract refinements and the completed Day 2 source-loading, input-validation and Notion-connection work. The LLM and end-to-end workflow remain planned work.
+Version 0.2 documents the approved contract refinements, completed Day 2 system connections, and completed Day 3 prompt, OpenAI, output-validation and contextual-validation work. Early duplicate detection, Notion quote display and complete end-to-end integration remain outstanding.
 
 Architecture, contracts and implementation details may be refined based on testing.
 

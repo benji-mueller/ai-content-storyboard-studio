@@ -4,7 +4,7 @@
 AI-powered transformation of technical and educational information into structured, audience-specific storyboards for media production.
 
 **Version:** 0.2
-**Status:** Version 0.2 contracts approved; LLM workflow planned for Day 3
+**Status:** Day 3 LLM integration and validation completed; end-to-end workflow remaining
 **Project:** Ironhack AI Consulting & Integration – Week 3
 
 ## 1. The Problem
@@ -29,7 +29,7 @@ Each storyboard contains:
 - Source references.
 - Warnings, where applicable.
 
-The Day 2 Notion client delivers validated output-record fixtures to a Notion database for human review and further development. LLM-generated storyboard delivery is planned for Day 3.
+Day 2 established input validation and the Notion client. Day 3 added the reusable system prompt, Pydantic output/contextual validation and the OpenAI transformation. Generated storyboards remain drafts requiring human review.
 
 ## 3. Initial Use Case
 
@@ -51,15 +51,18 @@ The application is designed around a reusable data structure rather than camera-
 flowchart TD
     A[Source Material and Creative Brief] --> B[Local JSON]
     B --> C[Strict Pydantic Input Validation]
-    C --> D[Notion Duplicate Check]
-    D --> E[Notion Storyboard Database]
-    E --> F[Human Review]
-    C -. Planned Day 3 .-> G[LLM Transformation]
-    G -. Planned Day 3 .-> H[Output Validation]
-    H -. Planned Day 3 .-> D
+    C --> D[OpenAI Transformation]
+    D --> E[Structured Response]
+    E --> F[Pydantic and Contextual Validation]
+    F --> G[Final Draft Output Record]
+    G --> H[Notion Duplicate Check]
+    H --> I[Notion Storyboard Database]
+    I --> J[Human Review]
+    C -. Remaining .-> K[Early Duplicate Check]
+    K -. before OpenAI .-> D
 ```
 
-Day 2 implements local source loading, strict input validation and the Notion destination client. The LLM transformation and output validation remain planned Day 3 work.
+The OpenAI transformation and validation are implemented. Early duplicate checking before the LLM and the complete end-to-end workflow remain to be completed.
 
 For detailed architecture, trust boundaries and validation rules, see `DESIGN.md` and `contracts.md`.
 
@@ -69,8 +72,8 @@ For detailed architecture, trust boundaries and validation rules, see `DESIGN.md
 |---|---|
 | Python | Application logic and integration |
 | JSON | Structured data exchange |
-| Pydantic | Strict input validation; output validation planned for Day 3 |
-| OpenAI API | Storyboard generation |
+| Pydantic | Strict input and contextual output validation |
+| OpenAI API | Configurable structured storyboard generation |
 | Notion API | Destination system |
 | Pytest | Automated testing |
 | Git and GitHub | Version control |
@@ -105,7 +108,7 @@ ai-content-storyboard-studio/
 └── evidence/
 ```
 
-The repository contains the Day 2 source loader, input validator, Notion client, examples and integration evidence.
+The repository contains the Day 2 source loader and Notion client, plus the Day 3 prompt, OpenAI transformer, output validator and evidence.
 
 ## 8. Documentation
 
@@ -135,6 +138,7 @@ Day 2 evidence includes:
 - `evidence/day2_duplicate_rejection.txt` — duplicate assignment rejection.
 - `evidence/day2_notion_storyboard.webp` — delivered storyboard view.
 - `evidence/day2_notion_response.json` — original successful POST response with Notion identifiers and the private page URL anonymized for public sharing.
+- `evidence/day3_llm_response.json` — successful live OpenAI response preserved for evidence.
 
 ## 9. Installation and Setup
 
@@ -151,10 +155,11 @@ Required environment variables:
 - OPENAI_API_KEY
 - NOTION_API_KEY
 - NOTION_DATA_SOURCE_ID
+- OPENAI_MODEL
 
 API credentials must never be committed to the repository.
 
-## 10. Running Day 2 Tests
+## 10. Running Local and Day 3 Tests
 
 Validate the valid input fixture:
 
@@ -182,17 +187,37 @@ python -m src.notion_client --deliver examples/output_record.json
 
 The Day 2 Notion connection succeeded with HTTP status 200, and the storyboard fixture was delivered successfully. The Notion client uses API version `2025-09-03`.
 
+Prepare the OpenAI request without accessing credentials or making an API call:
+
+```bash
+python -m src.llm_transform examples/input_valid.json --dry-run
+```
+
+Run the live OpenAI transformation after configuring `OPENAI_API_KEY` and `OPENAI_MODEL`:
+
+```bash
+python -m src.llm_transform examples/input_valid.json
+```
+
+The first live API connection using `gpt-4.1-mini` succeeded, but the response was correctly rejected because scene 4 contained a non-matching source quote. After the diagnostic message was improved, a second request using the same model, prompt and input passed contextual validation. The successful response is preserved in `evidence/day3_llm_response.json`.
+
+Validate a saved LLM response and construct the final draft output record independently:
+
+```bash
+python -m src.output_validation evidence/day3_llm_response.json examples/input_valid.json
+```
+
 ## 11. Project Scope
 
-Day 2 currently covers:
+Completed functionality covers:
 
-Local JSON → Strict Pydantic Input Validation → Notion Duplicate Check → Notion Storyboard Page
+Local JSON → Strict Pydantic Input Validation → OpenAI Transformation → Pydantic and Contextual Validation → Draft Output Record
 
 The Notion client uses `project_id` as the unique assignment identifier and stores processed project IDs in Notion itself. The same `source_id` can be reused for different projects. Duplicate checking works for sequential executions, but it does not guarantee protection against concurrent requests.
 
-The complete target workflow remains:
+Remaining workflow work:
 
-Local JSON → OpenAI → Validated Storyboard → Notion
+Early duplicate check → Validated Storyboard → Notion delivery
 
 Automated source extraction, additional content formats, graphical interfaces, media generation and additional destination systems are outside the current scope.
 
@@ -201,6 +226,8 @@ Automated source extraction, additional content formats, graphical interfaces, m
 AI-generated storyboards may contain factual inaccuracies, unsuitable creative suggestions or unrealistic production timings.
 
 Structural validation does not guarantee factual accuracy, educational quality or production feasibility.
+
+Exact source-quote matching improves traceability but does not prove that every generated factual claim is supported by the source. Human factual and educational review remains necessary. Two live requests are insufficient to establish a meaningful model failure rate.
 
 All generated storyboards remain drafts requiring human review.
 
@@ -217,13 +244,14 @@ The manual is used as reference material for educational test assignments. Sony 
 
 This is an independent educational project and is not affiliated with Sony.
 
-## 14. Planned Day 3 Improvements
+## 14. Remaining Implementation Tasks
 
-- Source quote validation for individual scenes.
-- Python preserving the original learning objective.
-- Implement the LLM transformation and output validation.
 - Complete the end-to-end integration.
-- Automatically save API responses as evidence.
+- Add early duplicate detection before the LLM request.
+- Display source quotes in Notion scene content.
+- Collect API responses automatically as evidence.
+- Expand comprehensive failure testing.
+- Prepare the final presentation.
 
 ## 15. Future Development
 

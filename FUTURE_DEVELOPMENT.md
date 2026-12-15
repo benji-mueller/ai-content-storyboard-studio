@@ -42,6 +42,9 @@ All ideas below are exploratory and are not commitments to implementation.
 | F21 | Scene-level source references | Support richer references for individual scenes, including document pages, passages and direct PDF links. |
 | F22 | Educational feasibility assessment | Assess whether a storyboard is educationally feasible based on learning objectives, audience and duration. |
 | F23 | Configurable responsibility allocation | Configure how responsibilities are divided between Python and AI for different use cases and industries. |
+| F24 | Comparative LLM Performance and Cost-Efficiency Study | Compare different models using identical inputs and prompts, evaluating token consumption, cost per usable storyboard, processing time, factual accuracy, educational quality, creative quality, contract compliance and failure rates. Include the potential additional costs of failed requests and retries. |
+
+Actual token consumption and API costs have not yet been measured.
 
 ## 3. Potential Professional Applications
 
