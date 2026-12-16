@@ -3,8 +3,8 @@
 
 **Project:** AI Content & Storyboard Studio
 **Version:** 0.2
-**Date:** 2026-12-15
-**Status:** Day 3 LLM integration and validation documented; end-to-end work remains
+**Date:** 2026-12-16
+**Status:** Day 3 end-to-end integration and live testing completed; Day 4 verification remains
 
 ## 1. Design Principles
 
@@ -37,21 +37,35 @@ flowchart TD
     A[Sony Camera Manual] --> C[Local JSON File]
     B[Creative Brief] --> C
     C --> D[Input Validation]
-    D --> E[Duplicate Check]
+    D --> E[Early Duplicate Check]
     E --> F[Select Required Fields]
     F --> G[OpenAI API]
     G --> H[Structured LLM Response]
-    H --> I[Output Validation]
+    H --> I[Output and Contextual Validation]
     I --> J[Combine Original Metadata]
     J --> K[Validate Final Output Record]
-    K --> L[Notion API]
-    L --> M[Notion Storyboard Database]
+    K --> L[Final Duplicate Check and Notion API]
+    L --> M[Delivery Confirmation]
     M --> N[Human Review]
+
+    subgraph Evidence[Cross-cutting automatic evidence collection]
+        EV[Per-run stage files, metrics and sanitized summary]
+    end
+    C -.-> EV
+    D -.-> EV
+    E -.-> EV
+    G -.-> EV
+    H -.-> EV
+    I -.-> EV
+    K -.-> EV
+    L -.-> EV
+    M -.-> EV
+    X[Failure at any stage] -.-> EV
 ```
 
 Python controls the complete workflow.
 
-Day 2 implemented local JSON loading, strict input validation and the Notion client. Day 3 implemented the reusable system prompt, structured OpenAI transformation, Pydantic response validation and contextual source-quote validation.
+Day 2 implemented local JSON loading, strict input validation and the Notion client. Day 3 implemented the reusable system prompt, structured OpenAI transformation, Pydantic response validation, contextual source-quote validation, end-to-end orchestration, explicit request states, execution metrics and automatic evidence collection.
 
 ### Day 2 implementation status
 
@@ -77,7 +91,7 @@ Day 2 implemented local JSON loading, strict input validation and the Notion cli
 
 The client queries Notion for an existing `project_id` before page creation. Notion is the persistent store for processed project IDs. Duplicate checking works for sequential executions, but concurrent requests could still pass the check before either creates a page. A different project ID may reuse the same `source_id`.
 
-The early duplicate check before the LLM request and complete end-to-end workflow are still remaining tasks.
+The early duplicate check runs before the LLM request. The Notion client retains a second duplicate check immediately before page creation.
 
 ## 4. Trust Boundaries
 
@@ -103,7 +117,7 @@ Controls:
 
 Invalid input must not reach the LLM.
 
-Day 2 evidence shows successful loading of `examples/input_valid.json` and rejection of `examples/input_invalid.json` through strict Pydantic validation.
+Day 2 evidence shows successful loading of `examples/input_valid.json` and rejection of `examples/input_invalid.json` through strict Pydantic validation. Day 3 Test A rejected the invalid input with three errors before any external API call.
 
 ### Boundary 2 – Python to OpenAI API
 
@@ -120,7 +134,7 @@ Controls:
 - Never include API credentials in the prompt.
 - Treat source material as data, not system instructions.
 
-Day 3 uses `prompts/storyboard_system_prompt.txt`, sends only the contract-approved transformation fields, supports configurable `OPENAI_MODEL`, and provides a credential-free dry-run mode.
+Day 3 uses `prompts/storyboard_system_prompt.txt`, sends only the contract-approved transformation fields, supports configurable `OPENAI_MODEL`, provides a credential-free dry-run mode and records an application-level request representation. The request representation is not guaranteed to equal the final SDK-generated HTTP payload.
 
 ### Boundary 3 – OpenAI API to Python
 
@@ -147,7 +161,7 @@ The v0.2 contract requires Python to verify that every non-null scene source_quo
 
 Structural validation does not guarantee factual accuracy.
 
-The successful live response is preserved in `evidence/day3_llm_response.json`. Two requests are insufficient to establish a meaningful model failure rate, and human review remains necessary.
+The successful live response is preserved in `evidence/day3_llm_response.json`. Test C also preserved the actual response in `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/03_llm_response.json`. Explicit request states distinguish an unprepared request, a prepared but unattempted request, an attempted API call, a received response and unavailable response content. Execution metrics capture model identity, token usage and stage durations where available. Human review remains necessary.
 
 ### Boundary 4 – Python to Notion API
 
@@ -168,7 +182,7 @@ Controls:
 - Check uncertain delivery outcomes before retrying.
 - Save sanitised success and failure evidence.
 
-Day 2 completed a successful read-only Notion connection test with HTTP status 200 and delivered the manually prepared storyboard fixture. The destination response is preserved in `evidence/day2_notion_response.json` with internal Notion identifiers and the private URL anonymized for public sharing.
+Day 2 completed a successful read-only Notion connection test with HTTP status 200 and delivered the manually prepared storyboard fixture. Day 3 Test C delivered `PROJECT-003`, displayed source quotes in Notion and confirmed a non-empty page ID. The destination response is preserved in `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/05_notion_response.json` with private Notion identifiers and URLs sanitized. Evidence-writing failure is distinguished from confirmed page creation.
 
 ## 5. Separation of Responsibilities
 
@@ -227,10 +241,10 @@ API failures must be reported clearly. Uncertain delivery outcomes must not trig
 | S03 | Structured LLM response | First successful live response preserved in evidence |
 | S04 | Output schema compliance | Successful independent validation completed |
 | S05 | Scene duration accuracy | Exact match with requested duration |
-| S06 | Notion integration | Confirmed successful Day 2 fixture delivery |
+| S06 | Notion integration | Confirmed Day 2 fixture delivery and Day 3 live delivery |
 | S07 | Source traceability | All delivered records traceable |
 | S08 | Duplicate prevention | Sequential duplicate check implemented; concurrency protection not guaranteed |
-| S09 | Failure handling | Comprehensive testing remains |
+| S09 | Failure handling | Day 4 comprehensive testing remains |
 | S10 | Reproducibility | Day 2 and Day 3 commands documented |
 | S11 | Scene source traceability | Exact-substring validation implemented; factual support still requires human review |
 
@@ -302,7 +316,23 @@ No efficiency or commercial value claims should be made without supporting evide
 
 A comparative workflow efficiency study is recorded in FUTURE_DEVELOPMENT.md.
 
-## 11. Scope Limits
+## 11. Day 3 Live Integration Results
+
+The end-to-end workflow was tested with three live application runs:
+
+| Test | Result |
+|---|---|
+| A — invalid input | Three validation errors; no external API calls; exit code 1; one evidence file. Measured application time: 0.002 seconds. |
+| B — duplicate `PROJECT-001` | Detected in Notion before OpenAI; no duplicate page; exit code 1; two evidence files. Early duplicate check: 0.456 seconds; total application time: 0.458 seconds. |
+| C — successful `PROJECT-003` | Exit code 0; four scenes of 10, 15, 15 and 20 seconds; all source quotes matched; six evidence files. |
+
+Test C used `gpt-4.1-mini` and returned `gpt-4.1-mini-2025-04-14`. It used 953 input tokens, 551 output tokens and 1,504 total tokens. OpenAI took 7.217 seconds, the early duplicate check took 0.353 seconds, Notion delivery took 0.692 seconds and total measured application execution took 8.341 seconds.
+
+The run directories are `evidence/runs/unknown-20261216T093521868421Z-78870db7/`, `evidence/runs/PROJECT-001-20261216T093735444481Z-93ef1d02/` and `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/`. Screenshots are preserved in `evidence/day3_notion_database.webp` and `evidence/day3_notion_generated_storyboard.webp`.
+
+These are measured application execution times, not total human production times. They exclude manual source and brief preparation, human review, corrections and final evidence-summary writing. The individual runs do not establish productivity improvements, monetary savings or statistical reliability.
+
+## 12. Scope Limits
 
 ### In Scope
 
@@ -338,15 +368,21 @@ Future ideas must be documented rather than implemented during the current proje
 
 ## Remaining Implementation Tasks
 
-- Complete end-to-end integration.
-- Early duplicate detection before the LLM request.
-- Display source quotes in Notion.
-- Automatic evidence collection.
-- Comprehensive failure testing.
-- Final presentation.
-- Automatic saving of API responses as evidence.
+### Day 4
 
-## 12. Design Decisions
+- Build the permanent pytest regression suite.
+- Test all six assignment-required failure scenarios and additional project-specific validation cases.
+- Test evidence collection, execution metrics, security and error handling.
+- Consider a read-only Notion schema compatibility check.
+- Complete Day 4 documentation and evidence.
+
+### Day 5
+
+- Verify clean-environment reproducibility.
+- Complete the final project review.
+- Prepare the presentation, demonstration and submission.
+
+## 13. Design Decisions
 
 | Decision | Reason |
 |---|---|
@@ -360,9 +396,9 @@ Future ideas must be documented rather than implemented during the current proje
 | Separate future development backlog | Prevent unnecessary scope expansion |
 | Topic-independent data structure | Explore future reusability |
 
-## 13. Design Status
+## 14. Design Status
 
-Version 0.2 documents the approved contract refinements, completed Day 2 system connections, and completed Day 3 prompt, OpenAI, output-validation and contextual-validation work. Early duplicate detection, Notion quote display and complete end-to-end integration remain outstanding.
+Version 0.2 documents the approved contract refinements, completed Day 2 system connections and completed Day 3 end-to-end prompt, OpenAI, validation, Notion delivery and evidence work. Day 4 focuses on regression, failure, security and schema-compatibility verification.
 
 Architecture, contracts and implementation details may be refined based on testing.
 

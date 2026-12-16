@@ -4,7 +4,7 @@
 AI-powered transformation of technical and educational information into structured, audience-specific storyboards for media production.
 
 **Version:** 0.2
-**Status:** Day 3 LLM integration and validation completed; end-to-end workflow remaining
+**Status:** Day 3 end-to-end integration and live testing completed; Day 4 verification remaining
 **Project:** Ironhack AI Consulting & Integration – Week 3
 
 ## 1. The Problem
@@ -29,7 +29,7 @@ Each storyboard contains:
 - Source references.
 - Warnings, where applicable.
 
-Day 2 established input validation and the Notion client. Day 3 added the reusable system prompt, Pydantic output/contextual validation and the OpenAI transformation. Generated storyboards remain drafts requiring human review.
+Day 2 established input validation and the Notion client. Day 3 added the reusable system prompt, Pydantic output/contextual validation, the OpenAI transformation, end-to-end orchestration and automatic evidence collection. The integration records an application-level LLM request representation, explicit request states and execution metrics, displays source quotes in Notion, preserves the original learning objective in Python and distinguishes confirmed delivery from evidence-writing failure. Generated storyboards remain drafts requiring human review.
 
 ## 3. Initial Use Case
 
@@ -62,7 +62,7 @@ flowchart TD
     K -. before OpenAI .-> D
 ```
 
-The OpenAI transformation and validation are implemented. Early duplicate checking before the LLM and the complete end-to-end workflow remain to be completed.
+The complete workflow is implemented: input validation, early duplicate checking, one structured OpenAI transformation, contextual validation, final output construction, final duplicate checking, Notion delivery confirmation and per-run evidence collection.
 
 For detailed architecture, trust boundaries and validation rules, see `DESIGN.md` and `contracts.md`.
 
@@ -99,16 +99,20 @@ ai-content-storyboard-studio/
 ├── contracts.md
 ├── DESIGN.md
 ├── FUTURE_DEVELOPMENT.md
+├── OBSERVATIONS.md
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
 ├── src/
+│   ├── evidence.py
+│   ├── integration.py
+│   └── ...
 ├── examples/
 ├── tests/
 └── evidence/
 ```
 
-The repository contains the Day 2 source loader and Notion client, plus the Day 3 prompt, OpenAI transformer, output validator and evidence.
+The repository contains the Day 2 source loader and Notion client, plus the Day 3 prompt, OpenAI transformer, output validator, end-to-end integration and automatic evidence collection.
 
 ## 8. Documentation
 
@@ -139,6 +143,11 @@ Day 2 evidence includes:
 - `evidence/day2_notion_storyboard.webp` — delivered storyboard view.
 - `evidence/day2_notion_response.json` — original successful POST response with Notion identifiers and the private page URL anonymized for public sharing.
 - `evidence/day3_llm_response.json` — successful live OpenAI response preserved for evidence.
+- `evidence/runs/unknown-20261216T093521868421Z-78870db7/` — Test A invalid-input evidence.
+- `evidence/runs/PROJECT-001-20261216T093735444481Z-93ef1d02/` — Test B duplicate-detection evidence.
+- `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/` — Test C successful live integration evidence, including all six stage files.
+- `evidence/day3_notion_database.webp` — Notion database view after live testing.
+- `evidence/day3_notion_generated_storyboard.webp` — Generated storyboard view in Notion.
 
 ## 9. Installation and Setup
 
@@ -207,17 +216,43 @@ Validate a saved LLM response and construct the final draft output record indepe
 python -m src.output_validation evidence/day3_llm_response.json examples/input_valid.json
 ```
 
+Run the complete workflow:
+
+```bash
+python -m src.integration examples/input_valid.json
+```
+
+The live Day 3 tests were:
+
+| Test | Result |
+|---|---|
+| A — invalid input | Exit 1; three validation errors; no external API calls; one evidence file. Measured application time: 0.002 seconds. |
+| B — duplicate `PROJECT-001` | Exit 1; OpenAI not attempted; no page created; two evidence files. Early duplicate check: 0.456 seconds; total application time: 0.458 seconds. |
+| C — successful `PROJECT-003` | Exit 0; four scenes of 10, 15, 15 and 20 seconds; all quotes matched; six evidence files. |
+
+Test C used requested model `gpt-4.1-mini` and returned model `gpt-4.1-mini-2025-04-14`. It used 953 input tokens, 551 output tokens and 1,504 total tokens. OpenAI took 7.217 seconds, the early Notion duplicate check took 0.353 seconds, Notion delivery took 0.692 seconds and total measured application execution took 8.341 seconds.
+
+These measurements exclude manual source and brief preparation, human review, corrections and other production work. They do not establish productivity improvements, monetary savings or statistical reliability.
+
+`PROJECT-001` and `PROJECT-003` have already been delivered in the current demonstration Notion database. A new successful live delivery therefore requires a previously unused `project_id`; duplicate rejection for those existing IDs is expected behavior, not an application failure.
+
+To prepare a new demonstration input without changing the committed fixture or overwriting prior evidence, copy `examples/input_valid.json` to a separate local file, change only its `project_id` to an unused value, and run the integration with that file:
+
+```bash
+cp examples/input_valid.json /tmp/input_project_new.json
+# Edit /tmp/input_project_new.json and set a previously unused project_id.
+python -m src.integration /tmp/input_project_new.json
+```
+
+The integration creates a new unique evidence directory for the run.
+
 ## 11. Project Scope
 
 Completed functionality covers:
 
-Local JSON → Strict Pydantic Input Validation → OpenAI Transformation → Pydantic and Contextual Validation → Draft Output Record
+Local JSON → Strict Pydantic Input Validation → Early Duplicate Check → OpenAI Transformation → Pydantic and Contextual Validation → Draft Output Record → Final Duplicate Check → Confirmed Notion Delivery → Sanitized Evidence
 
 The Notion client uses `project_id` as the unique assignment identifier and stores processed project IDs in Notion itself. The same `source_id` can be reused for different projects. Duplicate checking works for sequential executions, but it does not guarantee protection against concurrent requests.
-
-Remaining workflow work:
-
-Early duplicate check → Validated Storyboard → Notion delivery
 
 Automated source extraction, additional content formats, graphical interfaces, media generation and additional destination systems are outside the current scope.
 
@@ -231,7 +266,7 @@ Exact source-quote matching improves traceability but does not prove that every 
 
 All generated storyboards remain drafts requiring human review.
 
-The efficiency and commercial value of the automated workflow have not yet been established.
+Measured application execution time is not total human production time. The efficiency and commercial value of the automated workflow have not yet been established.
 
 ## 13. Source Material
 
@@ -246,12 +281,12 @@ This is an independent educational project and is not affiliated with Sony.
 
 ## 14. Remaining Implementation Tasks
 
-- Complete the end-to-end integration.
-- Add early duplicate detection before the LLM request.
-- Display source quotes in Notion scene content.
-- Collect API responses automatically as evidence.
-- Expand comprehensive failure testing.
-- Prepare the final presentation.
+- Build the permanent pytest regression suite.
+- Test all six assignment-required failure scenarios and additional project-specific cases.
+- Test evidence, metrics, security and error handling.
+- Consider a read-only Notion schema compatibility check.
+- Complete Day 4 documentation and evidence.
+- Verify clean-environment reproducibility, complete the final review and prepare the Day 5 presentation and submission.
 
 ## 15. Future Development
 

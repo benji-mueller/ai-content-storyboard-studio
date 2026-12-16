@@ -3,7 +3,7 @@
 
 **Project:** AI Content & Storyboard Studio
 **Version:** 0.2
-**Date:** 2026-12-15
+**Date:** 2026-12-16
 **Context:** Ironhack – Week 3, Project 1: System Contracts and AI Integration
 
 ## 1. Project Purpose
@@ -26,6 +26,7 @@ The main objective is to learn and demonstrate reliable system integration, stru
 - Educational video tutorials as the initial content format.
 - Source traceability, duplicate prevention and error handling.
 - Evidence of successful and failed integration runs.
+- Explicit request states and execution metrics for live workflow evidence.
 
 Build the simplest working solution that satisfies the assignment.
 
@@ -64,6 +65,7 @@ ai-content-storyboard-studio/
 ├── contracts.md
 ├── DESIGN.md
 ├── FUTURE_DEVELOPMENT.md
+├── OBSERVATIONS.md
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
@@ -73,7 +75,8 @@ ai-content-storyboard-studio/
 │   ├── llm_transform.py
 │   ├── output_validation.py
 │   ├── notion_client.py
-│   └── integration.py
+│   ├── integration.py
+│   └── evidence.py
 ├── examples/
 │   ├── input_valid.json
 │   ├── input_invalid.json
@@ -130,6 +133,9 @@ These commands must be verified and updated during implementation.
 - README and setup instructions are complete.
 - The project can be reproduced in a clean environment.
 - The Day 5 presentation and repository submission are prepared.
+- The Day 3 end-to-end workflow and live integration evidence are complete.
+- Day 4 regression, failure, security, metrics and schema-compatibility verification remains.
+- Day 5 reproducibility verification, final review, presentation and submission remain.
 
 See `DESIGN.md` for detailed success criteria and trust boundaries.
 
@@ -165,7 +171,18 @@ Do not include secrets in logs, screenshots or evidence files.
 - Keep documentation consistent with implementation.
 - Prioritise learning and understanding over development speed.
 
-## 9. Out-of-Scope Work
+## 9. Engineering Observations
+
+Maintain `OBSERVATIONS.md` as the project’s engineering and research notebook.
+
+- Record new observations as they arise.
+- Keep existing observation IDs stable.
+- Retain and update resolved observations rather than deleting them.
+- Distinguish experimental findings from assumptions, design decisions and theoretical limitations.
+- Do not allow observations to automatically expand the current implementation scope.
+- Never record secrets, credentials or private identifiers.
+
+## 10. Out-of-Scope Work
 
 Do not implement:
 

@@ -43,8 +43,14 @@ All ideas below are exploratory and are not commitments to implementation.
 | F22 | Educational feasibility assessment | Assess whether a storyboard is educationally feasible based on learning objectives, audience and duration. |
 | F23 | Configurable responsibility allocation | Configure how responsibilities are divided between Python and AI for different use cases and industries. |
 | F24 | Comparative LLM Performance and Cost-Efficiency Study | Compare different models using identical inputs and prompts, evaluating token consumption, cost per usable storyboard, processing time, factual accuracy, educational quality, creative quality, contract compliance and failure rates. Include the potential additional costs of failed requests and retries. |
+| F25 | Comparative AI-Assisted Software Development Productivity Study | Compare single-prompt application generation, autonomous coding-agent development, incremental human-supervised development and hybrid risk-based supervision. Evaluate total development time, active human working time and cognitive effort, AI token consumption and costs, debugging and rework, requirements compliance, reliability, security, maintainability, human understanding and long-term extensibility. |
+| F26 | Model-Specific Generative Media Prompt Export | Explore an additional transformation layer that converts validated storyboard scenes into prompts suitable for different generative media platforms. Distinguish prompt generation from actual image or video generation and consider platform-specific adaptation, consistency, factual accuracy, human approval, production time, costs and quality comparisons. Related to F08 and F09. |
+| F27 | Automated narration feasibility assessment | Estimate narration feasibility using deterministic word counts, speaking speed, pauses, demonstration time, language differences and configurable warning thresholds. Estimates must not be treated as definitive production judgements. |
+| F28 | Hierarchical scene and shot architecture | Extend scenes to contain multiple shots with individual durations, visual directions and shot-level production or generative-media prompts. Related to F26. |
+| F29 | Role-specific storyboard interfaces | Present the same structured storyboard differently for instructional designers, content producers, camera operators, narrators, editors and technical administrators. The existing Production and Technical Notion views are a simple first example. |
+| F30 | Automated destination schema compatibility checks | Perform read-only verification of expected Notion property names and types before paid LLM requests. Distinguish external schema verification from local mocked regression tests. Candidate Day 4 reliability work. |
 
-Actual token consumption and API costs have not yet been measured.
+Token consumption has been recorded for the successful `PROJECT-003` run. Monetary costs and comparative model efficiency remain unmeasured.
 
 ## 3. Potential Professional Applications
 

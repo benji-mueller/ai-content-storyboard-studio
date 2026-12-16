@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+from time import perf_counter
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +109,25 @@ def _display_request(request: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _request_for_evidence(request: dict[str, Any]) -> dict[str, Any]:
+    """Return an application-level request representation without credentials."""
+
+    return {
+        "evidence_scope": (
+            "Application-level representation; this is not guaranteed to be the exact "
+            "HTTP payload after SDK processing."
+        ),
+        "model": request["model"],
+        "messages": request["messages"],
+        "response_format": {
+            "type": "json_schema",
+            "name": "StoryboardResponse",
+            "strict": True,
+            "schema": StoryboardResponse.model_json_schema(),
+        },
+    }
+
+
 def _required_configuration() -> tuple[str, str]:
     # The default override=False preserves any environment variables already set.
     load_dotenv(override=False)
@@ -132,18 +152,41 @@ def _safe_api_error_message(error: APIError) -> str:
     return "OpenAI request failed"
 
 
-def generate_storyboard(input_data: InputData) -> StoryboardResponse:
+def generate_storyboard(
+    input_data: InputData,
+    *,
+    on_request: Any = None,
+    on_response: Any = None,
+    on_state: Any = None,
+    on_metrics: Any = None,
+) -> StoryboardResponse:
     """Make one structured OpenAI request and validate its contextual result."""
 
     api_key, model = _required_configuration()
     request = prepare_request(input_data, model=model)
+    metrics: dict[str, Any] = {
+        "requested_model": model,
+        "actual_returned_model": None,
+        "input_tokens": None,
+        "output_tokens": None,
+        "total_tokens": None,
+        "openai_call_duration_seconds": None,
+    }
+    if on_state is not None:
+        on_state("request_prepared")
+    if on_request is not None:
+        on_request(_request_for_evidence(request))
 
+    call_started_at: float | None = None
     try:
         client = OpenAI(
             api_key=api_key,
             max_retries=0,
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
+        if on_state is not None:
+            on_state("api_call_attempted")
+        call_started_at = perf_counter()
         completion = client.chat.completions.parse(
             model=request["model"],
             messages=request["messages"],
@@ -166,17 +209,56 @@ def generate_storyboard(input_data: InputData) -> StoryboardResponse:
         raise LLMTransformError(_safe_api_error_message(error)) from error
     except OpenAIError as error:
         raise LLMTransformError("OpenAI request failed") from error
+    finally:
+        if call_started_at is not None:
+            metrics["openai_call_duration_seconds"] = perf_counter() - call_started_at
+        if on_metrics is not None:
+            on_metrics(metrics)
+
+    if on_state is not None:
+        on_state("response_received")
+    metrics["actual_returned_model"] = getattr(completion, "model", None)
+    usage = getattr(completion, "usage", None)
+    if usage is not None:
+        metrics["input_tokens"] = getattr(usage, "prompt_tokens", None)
+        metrics["output_tokens"] = getattr(usage, "completion_tokens", None)
+        metrics["total_tokens"] = getattr(usage, "total_tokens", None)
+    if on_metrics is not None:
+        on_metrics(metrics)
 
     if not completion.choices:
+        if on_state is not None:
+            on_state("response_content_unavailable")
         raise LLMTransformError("OpenAI returned no choices")
 
     choice = completion.choices[0]
+    message = choice.message
+    response_content = getattr(message, "content", None)
+    if response_content is None and on_state is not None:
+        on_state("response_content_unavailable")
+    if on_response is not None:
+        response_evidence = {
+            "requested_model": model,
+            "model": metrics["actual_returned_model"],
+            "finish_reason": choice.finish_reason,
+            "content": response_content,
+            "usage": {
+                "input_tokens": metrics["input_tokens"],
+                "output_tokens": metrics["output_tokens"],
+                "total_tokens": metrics["total_tokens"],
+            },
+            "openai_call_duration_seconds": metrics["openai_call_duration_seconds"],
+        }
+        refusal = getattr(message, "refusal", None)
+        if refusal is not None:
+            response_evidence["refusal"] = refusal
+        on_response(response_evidence)
+
     if choice.finish_reason == "length":
         raise LLMTransformError("OpenAI response was incomplete because it reached its length limit")
     if choice.finish_reason == "content_filter":
         raise LLMTransformError("OpenAI stopped the response because of content filtering")
 
-    message = choice.message
     refusal = getattr(message, "refusal", None)
     if refusal:
         raise LLMTransformError("OpenAI refused to provide a storyboard response")

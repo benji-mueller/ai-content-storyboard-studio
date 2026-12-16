@@ -1,0 +1,20 @@
+{
+  "status": "failed",
+  "project_id": null,
+  "started_at": "2026-12-16T09:35:21.866631Z",
+  "finished_at": "2026-12-16T09:35:21.869191Z",
+  "last_completed_stage": "none",
+  "request_state": "request_not_prepared",
+  "metrics": {
+    "requested_model": null,
+    "actual_returned_model": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "openai_call_duration_seconds": null,
+    "notion_duplicate_check_duration_seconds": null,
+    "notion_delivery_duration_seconds": null,
+    "total_workflow_duration_seconds": 0.0016827089712023735
+  },
+  "error": "Input validation failed: 3 validation errors for InputData\nsource.source_content\n  Field required [type=missing, input_value={'source_id': 'SONY-001',...rence': '47287794M.pdf'}, input_type=dict]\n    For further information visit <REDACTED_URL>\ncreative_brief.target_audience\n  Field required [type=missing, input_value={'project_id': 'PROJECT-0..., 'language': 'English'}, input_type=dict]\n    For further information visit <REDACTED_URL>\ncreative_brief.duration_seconds\n  Input should be a valid integer [type=int_type, input_value='one minute', input_type=str]\n    For further information visit <REDACTED_URL>"
+}

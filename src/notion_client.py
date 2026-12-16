@@ -9,6 +9,9 @@ from typing import Any
 
 import requests
 from dotenv import load_dotenv
+from pydantic import ValidationError
+
+from .output_validation import FinalOutputRecord
 
 
 NOTION_API_BASE_URL = "https://api.notion.com/v1"
@@ -114,57 +117,47 @@ class NotionClient:
             },
         )
 
+    def project_exists(self, project_id: str) -> bool:
+        """Return whether Notion already contains the given project assignment."""
+
+        response = self._find_existing_project(project_id)
+        results = response.get("results")
+        if not isinstance(results, list):
+            raise NotionClientError(
+                "Notion duplicate query returned an unexpected response structure"
+            )
+        if any(not isinstance(result, dict) for result in results):
+            raise NotionClientError(
+                "Notion duplicate query returned an invalid results collection"
+            )
+        return bool(results)
+
     def create_storyboard(self, output_record: dict[str, Any]) -> dict[str, Any]:
         """Create one storyboard page after checking for a duplicate project ID."""
 
-        self._validate_output_record(output_record)
-        project_id = output_record["project_id"]
+        validated_record = self._validate_output_record(output_record)
+        project_id = validated_record.project_id
 
         # If this query fails, _request raises and page creation never runs.
-        existing = self._find_existing_project(project_id)
-        if existing.get("results"):
+        if self.project_exists(project_id):
             raise NotionClientError(
                 f"Duplicate assignment rejected: project_id '{project_id}' already exists"
             )
 
+        record = validated_record.model_dump(mode="json")
         payload = {
             "parent": {"data_source_id": self.data_source_id},
-            "properties": self._build_properties(output_record),
-            "children": self._build_page_content(output_record),
+            "properties": self._build_properties(record),
+            "children": self._build_page_content(record),
         }
         return self._request("POST", "/pages", payload=payload)
 
     @staticmethod
-    def _validate_output_record(output_record: dict[str, Any]) -> None:
-        required_fields = {
-            "project_id",
-            "source_id",
-            "source_title",
-            "source_reference",
-            "title",
-            "target_audience",
-            "learning_objective",
-            "content_format",
-            "language",
-            "duration_seconds",
-            "scenes",
-            "warnings",
-            "status",
-            "created_at",
-        }
-        missing_fields = sorted(required_fields - output_record.keys())
-        if missing_fields:
-            raise NotionClientError(
-                "Output record is missing required fields: " + ", ".join(missing_fields)
-            )
-        if output_record["content_format"] != "video_tutorial":
-            raise NotionClientError("Output record content_format must be 'video_tutorial'")
-        if output_record["status"] != "draft":
-            raise NotionClientError("Output record status must be 'draft'")
-        if not isinstance(output_record["scenes"], list):
-            raise NotionClientError("Output record scenes must be an array")
-        if not isinstance(output_record["warnings"], list):
-            raise NotionClientError("Output record warnings must be an array")
+    def _validate_output_record(output_record: dict[str, Any]) -> FinalOutputRecord:
+        try:
+            return FinalOutputRecord.model_validate(output_record)
+        except ValidationError as error:
+            raise NotionClientError(f"Output record validation failed:\n{error}") from error
 
     @staticmethod
     def _rich_text_property(value: str | None) -> dict[str, list[dict[str, Any]]]:
@@ -232,13 +225,19 @@ class NotionClient:
         ]
 
         for scene in record["scenes"]:
+            source_quote = (
+                scene["source_quote"]
+                if scene["source_quote"] is not None
+                else "[No source quote supplied]"
+            )
             scene_text = (
                 f"Scene {scene['scene_number']}: {scene['scene_title']} "
                 f"({scene['duration_seconds']} seconds)\n"
                 f"Shot type: {scene['shot_type']}\n"
                 f"Visual direction: {scene['visual_direction']}\n"
                 f"Narration: {scene['narration']}\n"
-                f"On-screen text: {scene['on_screen_text']}"
+                f"On-screen text: {scene['on_screen_text']}\n"
+                f"Source quote: {source_quote}"
             )
             children.append(cls._paragraph(scene_text))
 
