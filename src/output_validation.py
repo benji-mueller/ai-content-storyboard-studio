@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from .input_validation import InputData, load_input_file
+from .error_formatting import format_validation_error, safe_file_label
 
 
 Status = Literal["success", "insufficient_information"]
@@ -123,6 +124,11 @@ class FinalOutputRecord(BaseModel):
         total_duration = sum(scene.duration_seconds for scene in self.scenes)
         if total_duration != self.duration_seconds:
             raise ValueError("scene durations must equal duration_seconds")
+        expected_scene_number = 1
+        for scene in self.scenes:
+            if scene.scene_number != expected_scene_number:
+                raise ValueError("final output scene numbers must be sequential and start at 1")
+            expected_scene_number += 1
         if self.created_at.utcoffset() != timezone.utc.utcoffset(self.created_at):
             raise ValueError("created_at must use UTC")
         return self
@@ -148,7 +154,9 @@ def validate_llm_response(
     try:
         response = StoryboardResponse.model_validate(response_data)
     except ValidationError as error:
-        raise OutputValidationError(f"LLM response validation failed:\n{error}") from error
+        raise OutputValidationError(
+            f"LLM response validation failed:\n{format_validation_error(error)}"
+        ) from error
 
     if response.status == "success":
         requested_duration = original_input.creative_brief.duration_seconds
@@ -199,7 +207,9 @@ def build_final_output(
     try:
         return FinalOutputRecord.model_validate(record_data)
     except ValidationError as error:
-        raise OutputValidationError(f"Final output validation failed:\n{error}") from error
+        raise OutputValidationError(
+            f"Final output validation failed:\n{format_validation_error(error)}"
+        ) from error
 
 
 def _load_json_file(file_path: str | Path) -> Any:
@@ -208,11 +218,17 @@ def _load_json_file(file_path: str | Path) -> Any:
         with path.open("r", encoding="utf-8") as input_file:
             return json.load(input_file)
     except FileNotFoundError as error:
-        raise OutputValidationError(f"JSON file not found: {file_path}") from error
+        raise OutputValidationError(f"JSON file not found: {safe_file_label()}") from error
     except json.JSONDecodeError as error:
-        raise OutputValidationError(f"Malformed JSON in {file_path}: {error.msg}") from error
+        raise OutputValidationError(
+            f"Malformed JSON in {safe_file_label()}: {error.msg}"
+        ) from error
+    except UnicodeDecodeError as error:
+        raise OutputValidationError("Invalid UTF-8 in local input file") from error
     except OSError as error:
-        raise OutputValidationError(f"Could not read {file_path}: {error}") from error
+        raise OutputValidationError(
+            f"Could not read {safe_file_label()}: {type(error).__name__}"
+        ) from error
 
 
 def main() -> int:
@@ -230,8 +246,24 @@ def main() -> int:
         response_data = _load_json_file(args.llm_response)
         response = validate_llm_response(response_data, original_input)
         final_record = build_final_output(response, original_input)
+    except FileNotFoundError:
+        print(f"Input file not found: {safe_file_label()}", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as error:
+        print(f"Malformed JSON in {safe_file_label()}: {error.msg}", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError:
+        print(f"Input file is not valid UTF-8: {safe_file_label()}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(f"Could not read {safe_file_label()}: {type(error).__name__}", file=sys.stderr)
+        return 1
     except (OutputValidationError, ValidationError) as error:
-        print(f"Validation failed:\n{error}", file=sys.stderr)
+        if isinstance(error, ValidationError):
+            detail = format_validation_error(error)
+        else:
+            detail = str(error)
+        print(f"Validation failed:\n{detail}", file=sys.stderr)
         return 1
 
     print("LLM response and final output record are valid.")

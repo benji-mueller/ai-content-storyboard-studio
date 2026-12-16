@@ -444,9 +444,13 @@ The original learning objective is preserved in the destination record.
 - Visual direction
 - Narration
 - On-screen text
-- Source quote for each scene, when provided; this is required in the planned v0.2 scene-content update
+- Source quote for each scene, including a clear null indication when no quote is supplied
 - Warnings
 - Human review notice
+
+Source page numbers are stored in the `Source Pages` database property. The current Notion page-body implementation does not repeat them in the body. This is a known implementation deviation from the page-content requirement and is retained for explicit review rather than silently weakening the contract.
+
+The standalone schema preflight command compares the 13 required property names and types and checks the required `video_tutorial` and `draft` select options. It is read-only and does not run automatically during every paid workflow execution.
 
 ## 3.6 Valid Output Example
 

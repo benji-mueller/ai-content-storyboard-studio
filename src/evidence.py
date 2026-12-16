@@ -1,6 +1,7 @@
 """Write sanitized, per-run integration evidence."""
 
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +11,22 @@ from uuid import uuid4
 
 class EvidenceWriteError(Exception):
     """Raised when integration evidence cannot be written."""
+
+
+def _is_safe_filename(filename: str) -> bool:
+    """Return whether a filename is a simple file within the run directory."""
+
+    if not isinstance(filename, str) or not filename:
+        return False
+    if filename in {".", ".."}:
+        return False
+    if "/" in filename or "\\" in filename:
+        return False
+    if Path(filename).is_absolute():
+        return False
+    if re.match(r"^[A-Za-z]:", filename):
+        return False
+    return re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", filename) is not None
 
 
 def _safe_project_component(project_id: str | None) -> str:
@@ -106,7 +123,7 @@ class EvidenceWriter:
             self.run_dir.mkdir(parents=True, exist_ok=False)
         except OSError as error:
             raise EvidenceWriteError(
-                f"Could not create evidence run folder {self.run_dir}: {error}"
+                f"Could not create evidence run folder: {type(error).__name__}"
             ) from error
 
     @property
@@ -114,18 +131,46 @@ class EvidenceWriter:
         return str(self.run_dir)
 
     def has_file(self, filename: str) -> bool:
+        if not _is_safe_filename(filename):
+            return False
         return (self.run_dir / filename).exists()
 
     def write_json(self, filename: str, value: Any) -> Path:
-        """Write one JSON file using exclusive creation."""
+        """Serialize and publish one JSON file without overwriting evidence."""
+
+        if not _is_safe_filename(filename):
+            raise EvidenceWriteError("Unsafe evidence filename")
 
         path = self.run_dir / filename
+        temporary_path = self.run_dir / f".{filename}.{uuid4().hex}.tmp"
         try:
-            with path.open("x", encoding="utf-8") as output_file:
-                json.dump(value, output_file, indent=2, ensure_ascii=False, default=str)
-                output_file.write("\n")
+            serialized = json.dumps(
+                value,
+                indent=2,
+                ensure_ascii=False,
+                default=str,
+            ) + "\n"
+            with temporary_path.open("x", encoding="utf-8") as output_file:
+                output_file.write(serialized)
+                output_file.flush()
+            # A hard link creates the final name exclusively and never replaces it.
+            os.link(temporary_path, path)
         except OSError as error:
-            raise EvidenceWriteError(f"Could not write evidence file {path}: {error}") from error
+            raise EvidenceWriteError(
+                f"Could not write evidence file {filename}: {type(error).__name__}"
+            ) from error
+        except (TypeError, ValueError, OverflowError) as error:
+            raise EvidenceWriteError(
+                f"Could not serialize evidence file {filename}: {type(error).__name__}"
+            ) from error
+        finally:
+            try:
+                temporary_path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                # The final artifact, if published, remains valid; cleanup is best effort.
+                pass
         return path
 
     def write_notion_response(self, response: dict[str, Any]) -> Path:

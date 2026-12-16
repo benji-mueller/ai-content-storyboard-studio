@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, field_validator
 
+from .error_formatting import format_validation_error, safe_file_label
+
 
 class SourceMaterial(BaseModel):
     """Factual source material from the local source system."""
@@ -95,24 +97,24 @@ def main() -> int:
     try:
         validated_input = load_input_file(args.input_file)
     except FileNotFoundError:
-        print(f"Input file not found: {args.input_file}", file=sys.stderr)
+        print(f"Input file not found: {safe_file_label()}", file=sys.stderr)
         return 1
     except json.JSONDecodeError as error:
         print(
-            f"Malformed JSON in {args.input_file} at line {error.lineno}, "
+            f"Malformed JSON in {safe_file_label()} at line {error.lineno}, "
             f"column {error.colno}: {error.msg}",
             file=sys.stderr,
         )
         return 1
     except UnicodeDecodeError:
-        print(f"Input file is not valid UTF-8: {args.input_file}", file=sys.stderr)
+        print(f"Input file is not valid UTF-8: {safe_file_label()}", file=sys.stderr)
         return 1
     except ValidationError as error:
-        print(f"Input validation failed for {args.input_file}:", file=sys.stderr)
-        print(error, file=sys.stderr)
+        print("Input validation failed:", file=sys.stderr)
+        print(format_validation_error(error), file=sys.stderr)
         return 1
     except OSError as error:
-        print(f"Could not read {args.input_file}: {error}", file=sys.stderr)
+        print(f"Could not read {safe_file_label()}: {type(error).__name__}", file=sys.stderr)
         return 1
 
     print(f"Input is valid: {args.input_file}")

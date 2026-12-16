@@ -22,6 +22,7 @@ from openai import (
 from pydantic import ValidationError
 
 from .input_validation import InputData, load_input_file
+from .error_formatting import format_validation_error
 from .output_validation import (
     OutputValidationError,
     StoryboardResponse,
@@ -44,12 +45,16 @@ def load_system_prompt(prompt_path: str | Path = DEFAULT_PROMPT_PATH) -> str:
     try:
         prompt = path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
-        raise LLMTransformError(f"System prompt file not found: {path}") from error
+        raise LLMTransformError("System prompt file not found") from error
+    except UnicodeDecodeError as error:
+        raise LLMTransformError("System prompt is not valid UTF-8") from error
     except OSError as error:
-        raise LLMTransformError(f"Could not read system prompt {path}: {error}") from error
+        raise LLMTransformError(
+            f"Could not read system prompt: {type(error).__name__}"
+        ) from error
 
     if not prompt.strip():
-        raise LLMTransformError(f"System prompt is empty: {path}")
+        raise LLMTransformError("System prompt is empty")
     return prompt
 
 
@@ -204,7 +209,10 @@ def generate_storyboard(
     except APIResponseValidationError as error:
         raise LLMTransformError("OpenAI returned a response that could not be parsed") from error
     except ValidationError as error:
-        raise LLMTransformError("OpenAI returned structured output that could not be parsed") from error
+        raise LLMTransformError(
+            "OpenAI returned structured output that could not be parsed:\n"
+            f"{format_validation_error(error)}"
+        ) from error
     except APIError as error:
         raise LLMTransformError(_safe_api_error_message(error)) from error
     except OpenAIError as error:
@@ -296,8 +304,33 @@ def main() -> int:
             return 0
 
         response = generate_storyboard(input_data)
-    except (LLMTransformError, ValidationError, json.JSONDecodeError, OSError) as error:
-        print(f"LLM transformation failed: {error}", file=sys.stderr)
+    except ValidationError as error:
+        message = format_validation_error(error)
+        print(f"LLM transformation failed: {message}", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError:
+        print("LLM transformation failed: input file is not valid UTF-8", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as error:
+        print(
+            "LLM transformation failed: malformed JSON in local input "
+            f"at line {error.lineno}, column {error.colno}",
+            file=sys.stderr,
+        )
+        return 1
+    except FileNotFoundError:
+        print("LLM transformation failed: local input file not found", file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(
+            "LLM transformation failed: could not read local input "
+            f"({type(error).__name__})",
+            file=sys.stderr,
+        )
+        return 1
+    except LLMTransformError as error:
+        message = str(error)
+        print(f"LLM transformation failed: {message}", file=sys.stderr)
         return 1
 
     print(response.model_dump_json(indent=2))

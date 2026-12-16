@@ -4,7 +4,7 @@
 **Project:** AI Content & Storyboard Studio
 **Version:** 0.2
 **Date:** 2026-12-16
-**Status:** Day 3 end-to-end integration and live testing completed; Day 4 verification remains
+**Status:** End-to-end implementation, regression testing, security engineering and clean-environment verification completed; remote-CI verification remains
 
 ## 1. Design Principles
 
@@ -36,34 +36,42 @@
 flowchart TD
     A[Sony Camera Manual] --> C[Local JSON File]
     B[Creative Brief] --> C
-    C --> D[Input Validation]
-    D --> E[Early Duplicate Check]
-    E --> F[Select Required Fields]
+    C --> D[Strict Pydantic Input Validation]
+    D --> E{Early project_id duplicate?}
+    E -->|Yes: stop| X[Safe error + failure evidence]
+    E -->|No| F[Prepare minimal LLM request]
     F --> G[OpenAI API]
     G --> H[Structured LLM Response]
-    H --> I[Output and Contextual Validation]
-    I --> J[Combine Original Metadata]
-    J --> K[Validate Final Output Record]
-    K --> L[Final Duplicate Check and Notion API]
-    L --> M[Delivery Confirmation]
-    M --> N[Human Review]
+    H --> I[Structural + contextual validation]
+    I -->|Invalid or insufficient: stop| X
+    I --> J[Python-owned final output record]
+    J --> K[Final output validation]
+    K --> L[Final duplicate check + Notion API]
+    L --> M{Delivery confirmed?}
+    M -->|No| X
+    M -->|Yes| N[Draft record + human review]
 
     subgraph Evidence[Cross-cutting automatic evidence collection]
-        EV[Per-run stage files, metrics and sanitized summary]
+        EV[Stage files, request states, metrics and sanitized summaries]
     end
     C -.-> EV
     D -.-> EV
     E -.-> EV
+    F -.-> EV
     G -.-> EV
     H -.-> EV
     I -.-> EV
+    J -.-> EV
     K -.-> EV
     L -.-> EV
     M -.-> EV
-    X[Failure at any stage] -.-> EV
+    X -.-> EV
+
+    S[Standalone Notion schema check] -. read-only preflight .-> T[Expected 13-property schema]
+    Q[Tests + pre-commit + Gitleaks + GitHub Actions] -. development/security controls .-> D
 ```
 
-Python controls the complete workflow.
+Python controls the complete workflow. The schema check is a standalone read-only preflight and is not an additional request in every paid workflow run. Tests, pre-commit, Gitleaks and GitHub Actions are development and security controls, not application execution stages.
 
 Day 2 implemented local JSON loading, strict input validation and the Notion client. Day 3 implemented the reusable system prompt, structured OpenAI transformation, Pydantic response validation, contextual source-quote validation, end-to-end orchestration, explicit request states, execution metrics and automatic evidence collection.
 
@@ -92,6 +100,8 @@ Day 2 implemented local JSON loading, strict input validation and the Notion cli
 The client queries Notion for an existing `project_id` before page creation. Notion is the persistent store for processed project IDs. Duplicate checking works for sequential executions, but concurrent requests could still pass the check before either creates a page. A different project ID may reuse the same `source_id`.
 
 The early duplicate check runs before the LLM request. The Notion client retains a second duplicate check immediately before page creation.
+
+The standalone command `python -m src.notion_client --schema-check` performs one read-only GET request and compares the configured data source with all 13 expected property names and types. It also checks the required `video_tutorial` and `draft` select options. An observed live terminal result reported 13/13 compatible properties, no missing or incorrect properties, no missing required options and exit code 0. No schema is modified by this check.
 
 ## 4. Trust Boundaries
 
@@ -182,7 +192,7 @@ Controls:
 - Check uncertain delivery outcomes before retrying.
 - Save sanitised success and failure evidence.
 
-Day 2 completed a successful read-only Notion connection test with HTTP status 200 and delivered the manually prepared storyboard fixture. Day 3 Test C delivered `PROJECT-003`, displayed source quotes in Notion and confirmed a non-empty page ID. The destination response is preserved in `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/05_notion_response.json` with private Notion identifiers and URLs sanitized. Evidence-writing failure is distinguished from confirmed page creation.
+Day 2 completed a successful read-only Notion connection test with HTTP status 200 and delivered the manually prepared storyboard fixture. Day 3 Test C delivered `PROJECT-003`, displayed source quotes in Notion and confirmed a non-empty page ID. The destination response is preserved in `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/05_notion_response.json` with private Notion identifiers and URLs sanitized. Evidence-writing failure is distinguished from confirmed page creation. The live schema-check result is an observed terminal result; its original private API response is not stored as public evidence.
 
 ## 5. Separation of Responsibilities
 
@@ -244,7 +254,7 @@ API failures must be reported clearly. Uncertain delivery outcomes must not trig
 | S06 | Notion integration | Confirmed Day 2 fixture delivery and Day 3 live delivery |
 | S07 | Source traceability | All delivered records traceable |
 | S08 | Duplicate prevention | Sequential duplicate check implemented; concurrency protection not guaranteed |
-| S09 | Failure handling | Day 4 comprehensive testing remains |
+| S09 | Failure handling | Six required failure scenarios demonstrated and covered by automated tests |
 | S10 | Reproducibility | Day 2 and Day 3 commands documented |
 | S11 | Scene source traceability | Exact-substring validation implemented; factual support still requires human review |
 
@@ -366,21 +376,12 @@ These are measured application execution times, not total human production times
 
 Future ideas must be documented rather than implemented during the current project.
 
-## Remaining Implementation Tasks
+## Remaining Verification and Publication Tasks
 
-### Day 4
-
-- Build the permanent pytest regression suite.
-- Test all six assignment-required failure scenarios and additional project-specific validation cases.
-- Test evidence collection, execution metrics, security and error handling.
-- Consider a read-only Notion schema compatibility check.
-- Complete Day 4 documentation and evidence.
-
-### Day 5
-
-- Verify clean-environment reproducibility.
-- Complete the final project review.
-- Prepare the presentation, demonstration and submission.
+- Clean-environment installation and offline reproduction are complete and independently verified.
+- Execute the configured GitHub Actions workflow remotely.
+- Temporary notebook exports and earlier simulated-evidence attempts have been archived outside the repository; the final simulated evidence batch is retained in the repository.
+- Complete the final project review and prepare the Day 5 presentation and submission.
 
 ## 13. Design Decisions
 
@@ -398,7 +399,7 @@ Future ideas must be documented rather than implemented during the current proje
 
 ## 14. Design Status
 
-Version 0.2 documents the approved contract refinements, completed Day 2 system connections and completed Day 3 end-to-end prompt, OpenAI, validation, Notion delivery and evidence work. Day 4 focuses on regression, failure, security and schema-compatibility verification.
+Version 0.2 documents the approved contract refinements, completed Day 2 system connections, completed Day 3 end-to-end implementation, completed Day 4 regression/failure/security/schema verification, artifact curation and clean-environment reproduction. Remote CI execution and the Day 5 presentation remain.
 
 Architecture, contracts and implementation details may be refined based on testing.
 

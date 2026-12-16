@@ -11,6 +11,7 @@ from typing import Any, Callable
 from pydantic import ValidationError
 
 from .evidence import EvidenceWriteError, EvidenceWriter, sanitize_error_message
+from .error_formatting import format_validation_error
 from .input_validation import InputData, load_input_file
 from .llm_transform import LLMTransformError, generate_storyboard
 from .notion_client import NotionClient, NotionClientError
@@ -108,7 +109,8 @@ def _record_failure(
             else ""
         )
         raise IntegrationError(
-            f"{prefix}{error}; additionally, evidence writing failed: {evidence_error}"
+            f"{prefix}{sanitize_error_message(error)}; additionally, "
+            f"evidence writing failed: {sanitize_error_message(evidence_error)}"
         ) from evidence_error
 
 
@@ -155,7 +157,15 @@ def run_integration(
             ValidationError,
         ) as error:
             evidence = EvidenceWriter(None, evidence_root)
-            raise IntegrationError(f"Input validation failed: {error}") from error
+            if isinstance(error, ValidationError):
+                detail = format_validation_error(error)
+            elif isinstance(error, json.JSONDecodeError):
+                detail = f"Malformed JSON at line {error.lineno}, column {error.colno}"
+            elif isinstance(error, UnicodeDecodeError):
+                detail = "Input file is not valid UTF-8"
+            else:
+                detail = type(error).__name__
+            raise IntegrationError(f"Input validation failed: {detail}") from error
 
         project_id = input_data.creative_brief.project_id
         evidence = EvidenceWriter(project_id, evidence_root)
@@ -259,7 +269,7 @@ def run_integration(
             request_state=llm_state,
             metrics=metrics,
         )
-        progress(f"Storyboard delivered successfully. Notion page ID: {page_id}")
+        progress("Storyboard delivered successfully.")
         return destination_response
     except (IntegrationError, LLMTransformError, OutputValidationError, ValidationError) as error:
         _record_failure(
@@ -275,8 +285,8 @@ def run_integration(
             workflow_started_at=workflow_started_at,
         )
         if isinstance(error, IntegrationError):
-            raise
-        raise IntegrationError(str(error)) from error
+            raise IntegrationError(sanitize_error_message(error)) from error
+        raise IntegrationError(sanitize_error_message(error)) from error
     except EvidenceWriteError as error:
         _record_failure(
             evidence,

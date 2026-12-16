@@ -4,7 +4,7 @@
 AI-powered transformation of technical and educational information into structured, audience-specific storyboards for media production.
 
 **Version:** 0.2
-**Status:** Day 3 end-to-end integration and live testing completed; Day 4 verification remaining
+**Status:** End-to-end implementation, regression testing, security engineering and clean-environment verification completed; remote-CI verification remains
 **Project:** Ironhack AI Consulting & Integration – Week 3
 
 ## 1. The Problem
@@ -49,20 +49,38 @@ The application is designed around a reusable data structure rather than camera-
 
 ```mermaid
 flowchart TD
-    A[Source Material and Creative Brief] --> B[Local JSON]
-    B --> C[Strict Pydantic Input Validation]
-    C --> D[OpenAI Transformation]
-    D --> E[Structured Response]
-    E --> F[Pydantic and Contextual Validation]
-    F --> G[Final Draft Output Record]
-    G --> H[Notion Duplicate Check]
-    H --> I[Notion Storyboard Database]
-    I --> J[Human Review]
-    C -. Remaining .-> K[Early Duplicate Check]
-    K -. before OpenAI .-> D
+    A[Source Material + Creative Brief] --> B[Local JSON]
+    B --> C[Strict Input Validation]
+    C --> D{Early project_id duplicate?}
+    D -->|Yes: stop| X[Safe error + failure evidence]
+    D -->|No| E[Prepare minimal LLM request]
+    E --> F[OpenAI structured transformation]
+    F --> G[Structural + contextual validation]
+    G -->|Invalid or insufficient: stop| X
+    G --> H[Python builds final draft record]
+    H --> I[Final validation + duplicate check]
+    I --> J[Notion delivery]
+    J --> K{Confirmed page?}
+    K -->|No| X
+    K -->|Yes| L[Draft record + human review]
+
+    subgraph Evidence[Cross-cutting application evidence]
+        EV[Stage files, metrics, request states, sanitized errors]
+    end
+    B -.-> EV
+    C -.-> EV
+    D -.-> EV
+    E -.-> EV
+    F -.-> EV
+    G -.-> EV
+    H -.-> EV
+    J -.-> EV
+
+    S[Standalone Notion schema check] -. read-only preflight .-> T[Expected 13-property schema]
+    Q[Tests + pre-commit + Gitleaks + GitHub Actions] -. development/security controls .-> C
 ```
 
-The complete workflow is implemented: input validation, early duplicate checking, one structured OpenAI transformation, contextual validation, final output construction, final duplicate checking, Notion delivery confirmation and per-run evidence collection.
+The complete workflow is implemented: input validation, early duplicate checking, one structured OpenAI transformation, structural and contextual validation, Python-owned final output construction, final duplicate checking, Notion delivery confirmation and per-run evidence collection. Safe error formatting applies at application boundaries. The standalone schema check and development/security controls are outside the paid normal workflow.
 
 For detailed architecture, trust boundaries and validation rules, see `DESIGN.md` and `contracts.md`.
 
@@ -100,16 +118,30 @@ ai-content-storyboard-studio/
 ├── DESIGN.md
 ├── FUTURE_DEVELOPMENT.md
 ├── OBSERVATIONS.md
+├── RESEARCH_FINDINGS.md
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
+├── .pre-commit-config.yaml
+├── .github/workflows/ci.yml
+├── prompts/storyboard_system_prompt.txt
 ├── src/
-│   ├── evidence.py
+│   ├── input_validation.py
+│   ├── output_validation.py
+│   ├── llm_transform.py
+│   ├── notion_client.py
 │   ├── integration.py
-│   └── ...
-├── examples/
+│   ├── evidence.py
+│   └── error_formatting.py
+├── examples/             # JSON fixtures
+├── scripts/              # simulated failure evidence generator
 ├── tests/
-└── evidence/
+├── evidence/             # live and simulated run evidence
+└── docs/
+    ├── ILLUSTRATION_INDEX.md
+    ├── EVIDENCE_INDEX.md
+    ├── VERIFICATION_HISTORY.md
+    └── diagrams/
 ```
 
 The repository contains the Day 2 source loader and Notion client, plus the Day 3 prompt, OpenAI transformer, output validator, end-to-end integration and automatic evidence collection.
@@ -122,10 +154,16 @@ The repository contains the Day 2 source loader and Notion client, plus the Day 
 | contracts.md | Input, LLM and output contracts |
 | DESIGN.md | Architecture, trust boundaries and success criteria |
 | FUTURE_DEVELOPMENT.md | Future features and research questions |
+| RESEARCH_FINDINGS.md | Thematic learning, engineering findings and research notes |
+| [docs/ILLUSTRATION_INDEX.md](docs/ILLUSTRATION_INDEX.md) | Educational diagram catalogue and verification status |
+| [docs/VERIFICATION_HISTORY.md](docs/VERIFICATION_HISTORY.md) | Reported and independently verified review cycles |
 | src/ | Python application code |
 | examples/ | Example inputs and outputs |
 | tests/ | Automated tests |
 | evidence/ | Evidence of successful and failed runs |
+| [docs/EVIDENCE_INDEX.md](docs/EVIDENCE_INDEX.md) | Required failure-scenario evidence map |
+| `.github/workflows/ci.yml` | Test and full-history secret-scanning CI |
+| `.pre-commit-config.yaml` | Local staged-change Gitleaks protection |
 
 The four JSON files in `examples/` are manually prepared test fixtures:
 
@@ -146,20 +184,23 @@ Day 2 evidence includes:
 - `evidence/runs/unknown-20261216T093521868421Z-78870db7/` — Test A invalid-input evidence.
 - `evidence/runs/PROJECT-001-20261216T093735444481Z-93ef1d02/` — Test B duplicate-detection evidence.
 - `evidence/runs/PROJECT-003-20261216T094023272450Z-443e73f1/` — Test C successful live integration evidence, including all six stage files.
+- `docs/EVIDENCE_INDEX.md` — map of all six required failure scenarios to live, simulated and automated evidence.
+- `evidence/simulated_runs/` — controlled local demonstrations for missing input, invalid input type, invalid LLM JSON, missing LLM output fields and Notion delivery failure. These are simulated, not live service responses.
 - `evidence/day3_notion_database.webp` — Notion database view after live testing.
 - `evidence/day3_notion_generated_storyboard.webp` — Generated storyboard view in Notion.
 
 ## 9. Installation and Setup
 
-Setup:
+Setup with Python 3.11.7:
 
 ```bash
-python -m venv .venv
+python3.11 --version  # should report Python 3.11.7
+python3.11 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Required environment variables:
+Required only for live OpenAI and Notion commands:
 
 - OPENAI_API_KEY
 - NOTION_API_KEY
@@ -168,7 +209,33 @@ Required environment variables:
 
 API credentials must never be committed to the repository.
 
-## 10. Running Local and Day 3 Tests
+For live execution, create a private `.env` from the template and fill in the
+values locally. Do not display, paste or commit the values, and do not include
+them in evidence:
+
+```bash
+cp .env.example .env
+# Edit .env locally with your own values; never display or commit it.
+```
+
+Tests, dry-run mode, schema tests and simulated failure demonstrations use synthetic configuration or mocked boundaries and do not require `.env`, credentials or network access.
+
+Optional development and security tooling:
+
+- Gitleaks 8.30.1 for local secret scanning.
+- Pre-commit for staged-change protection.
+- GitHub Actions for remote test and history-scanning CI.
+
+## 10. Running Local Tests and Application Commands
+
+Run the complete offline regression suite:
+
+```bash
+python -m pytest -q
+```
+
+The independently verified baseline is 375 passing tests. This command is
+offline and does not require credentials or external services.
 
 Validate the valid input fixture:
 
@@ -182,13 +249,19 @@ Validate the invalid input fixture and confirm that it is rejected:
 python -m src.input_validation examples/input_invalid.json
 ```
 
-Test the Notion connection manually:
+Test the Notion connection manually (live Notion request; requires `.env`):
 
 ```bash
 python -m src.notion_client --connection-test
 ```
 
-Deliver the storyboard fixture to Notion:
+Run the standalone read-only Notion schema check (live Notion request; no write). It returns exit code 0 when the expected properties and required options are compatible, and exit code 1 otherwise:
+
+```bash
+python -m src.notion_client --schema-check
+```
+
+Deliver the storyboard fixture to Notion (live request; creates a Notion page if the project ID is unused):
 
 ```bash
 python -m src.notion_client --deliver examples/output_record.json
@@ -202,7 +275,7 @@ Prepare the OpenAI request without accessing credentials or making an API call:
 python -m src.llm_transform examples/input_valid.json --dry-run
 ```
 
-Run the live OpenAI transformation after configuring `OPENAI_API_KEY` and `OPENAI_MODEL`:
+Run the live OpenAI transformation after configuring `OPENAI_API_KEY` and `OPENAI_MODEL` (paid external request):
 
 ```bash
 python -m src.llm_transform examples/input_valid.json
@@ -216,10 +289,16 @@ Validate a saved LLM response and construct the final draft output record indepe
 python -m src.output_validation evidence/day3_llm_response.json examples/input_valid.json
 ```
 
-Run the complete workflow:
+Run the complete workflow (live OpenAI request and, if valid, Notion page creation):
 
 ```bash
 python -m src.integration examples/input_valid.json
+```
+
+Generate reproducible simulated failure evidence without credentials or external APIs:
+
+```bash
+python scripts/generate_failure_evidence.py
 ```
 
 The live Day 3 tests were:
@@ -245,6 +324,27 @@ python -m src.integration /tmp/input_project_new.json
 ```
 
 The integration creates a new unique evidence directory for the run.
+
+### Optional local security checks
+
+Install Gitleaks 8.30.1 separately and scan available Git history with redacted output:
+
+```bash
+gitleaks git --log-opts="--all" --redact=100 .
+```
+
+Install and run the local staged-change hook:
+
+```bash
+pre-commit install
+pre-commit run
+```
+
+`pre-commit run` checks staged changes, which is the scope of the configured
+commit hook. Use `pre-commit run --all-files` only when deliberately scanning
+the entire working tree.
+
+The repository also contains `.github/workflows/ci.yml`, which runs tests and a full-history Gitleaks scan on pushes and pull requests. Remote CI execution has not yet been verified.
 
 ## 11. Project Scope
 
@@ -279,14 +379,13 @@ The manual is used as reference material for educational test assignments. Sony 
 
 This is an independent educational project and is not affiliated with Sony.
 
-## 14. Remaining Implementation Tasks
+## 14. Remaining Verification and Publication Tasks
 
-- Build the permanent pytest regression suite.
-- Test all six assignment-required failure scenarios and additional project-specific cases.
-- Test evidence, metrics, security and error handling.
-- Consider a read-only Notion schema compatibility check.
-- Complete Day 4 documentation and evidence.
-- Verify clean-environment reproducibility, complete the final review and prepare the Day 5 presentation and submission.
+- Clean-environment installation and offline reproduction are complete and independently verified.
+- Execute the configured GitHub Actions workflow remotely.
+- Temporary notebook exports and earlier simulated-evidence attempts have been archived outside the repository; the final simulated evidence batch is retained in the repository.
+- Remote CI execution remains pending.
+- Complete the final review and prepare the Day 5 presentation and submission.
 
 ## 15. Future Development
 

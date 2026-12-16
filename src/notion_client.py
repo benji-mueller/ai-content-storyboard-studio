@@ -12,11 +12,35 @@ from dotenv import load_dotenv
 from pydantic import ValidationError
 
 from .output_validation import FinalOutputRecord
+from .error_formatting import format_validation_error, safe_file_label
 
 
 NOTION_API_BASE_URL = "https://api.notion.com/v1"
 NOTION_API_VERSION = "2025-09-03"
 REQUEST_TIMEOUT_SECONDS = 15
+
+EXPECTED_DATA_SOURCE_PROPERTIES = {
+    "Title": "title",
+    "Project ID": "rich_text",
+    "Source ID": "rich_text",
+    "Source Title": "rich_text",
+    "Source Reference": "rich_text",
+    "Source Pages": "rich_text",
+    "Target Audience": "rich_text",
+    "Learning Objective": "rich_text",
+    "Content Format": "select",
+    "Language": "select",
+    "Duration (seconds)": "number",
+    "Status": "select",
+    "Created At": "date",
+}
+
+REQUIRED_SELECT_OPTIONS = {
+    "Content Format": {"video_tutorial"},
+    "Status": {"draft"},
+}
+
+KNOWN_NOTION_PROPERTY_TYPES = {"title", "rich_text", "select", "number", "date"}
 
 
 class NotionClientError(Exception):
@@ -85,7 +109,7 @@ class NotionClient:
 
         if not 200 <= response.status_code < 300:
             raise NotionClientError(
-                f"Notion returned HTTP {response.status_code} for {method} {endpoint}"
+                f"Notion returned HTTP {response.status_code} for {method} request"
             )
 
         try:
@@ -101,6 +125,83 @@ class NotionClient:
         """Read the configured data source to verify the connection."""
 
         return self._request("GET", f"/data_sources/{self.data_source_id}")
+
+    def verify_schema(self) -> dict[str, Any]:
+        """Compare the configured data source schema with the delivery contract."""
+
+        response = self.test_connection()
+        properties = response.get("properties")
+        if not isinstance(properties, dict):
+            return {
+                "compatible": False,
+                "matching_properties": [],
+                "missing_properties": sorted(EXPECTED_DATA_SOURCE_PROPERTIES),
+                "incorrect_property_types": {},
+                "malformed_properties": [],
+                "missing_required_options": {},
+                "additional_property_count": 0,
+                "error": "Data source schema did not contain a properties object",
+            }
+
+        missing_properties = [
+            name for name in EXPECTED_DATA_SOURCE_PROPERTIES if name not in properties
+        ]
+        incorrect_property_types: dict[str, dict[str, str | None]] = {}
+        malformed_properties: list[str] = []
+        matching_properties: list[str] = []
+
+        for name, expected_type in EXPECTED_DATA_SOURCE_PROPERTIES.items():
+            if name not in properties:
+                continue
+            property_data = properties[name]
+            if not isinstance(property_data, dict):
+                malformed_properties.append(name)
+                continue
+            actual_type = property_data.get("type")
+            if actual_type != expected_type:
+                incorrect_property_types[name] = {
+                    "expected": expected_type,
+                    "actual": (
+                        actual_type
+                        if actual_type in KNOWN_NOTION_PROPERTY_TYPES
+                        else "<unexpected-type>"
+                    ),
+                }
+            else:
+                matching_properties.append(name)
+
+        missing_required_options: dict[str, list[str]] = {}
+        for name, required_options in REQUIRED_SELECT_OPTIONS.items():
+            property_data = properties.get(name)
+            select_data = property_data.get("select") if isinstance(property_data, dict) else None
+            options = select_data.get("options") if isinstance(select_data, dict) else None
+            option_names = {
+                option.get("name")
+                for option in options
+                if isinstance(option, dict) and isinstance(option.get("name"), str)
+            } if isinstance(options, list) else set()
+            missing = sorted(required_options - option_names)
+            if missing:
+                missing_required_options[name] = missing
+
+        additional_property_count = sum(
+            name not in EXPECTED_DATA_SOURCE_PROPERTIES for name in properties
+        )
+        compatible = not (
+            missing_properties
+            or incorrect_property_types
+            or malformed_properties
+            or missing_required_options
+        )
+        return {
+            "compatible": compatible,
+            "matching_properties": sorted(matching_properties),
+            "missing_properties": sorted(missing_properties),
+            "incorrect_property_types": incorrect_property_types,
+            "malformed_properties": sorted(malformed_properties),
+            "missing_required_options": missing_required_options,
+            "additional_property_count": additional_property_count,
+        }
 
     def _find_existing_project(self, project_id: str) -> dict[str, Any]:
         """Query Notion for the project ID used as the unique assignment key."""
@@ -150,26 +251,44 @@ class NotionClient:
             "properties": self._build_properties(record),
             "children": self._build_page_content(record),
         }
-        return self._request("POST", "/pages", payload=payload)
+        response = self._request("POST", "/pages", payload=payload)
+        self._validate_page_creation_response(response)
+        return response
+
+    @staticmethod
+    def _validate_page_creation_response(response: dict[str, Any]) -> None:
+        """Require a meaningful confirmation that a Notion page was created."""
+
+        if response.get("object") != "page":
+            raise NotionClientError(
+                "Notion page creation was not confirmed: response object was not 'page'"
+            )
+        page_id = response.get("id")
+        if not isinstance(page_id, str) or not page_id.strip():
+            raise NotionClientError(
+                "Notion page creation was not confirmed: response contained no valid page ID"
+            )
 
     @staticmethod
     def _validate_output_record(output_record: dict[str, Any]) -> FinalOutputRecord:
         try:
             return FinalOutputRecord.model_validate(output_record)
         except ValidationError as error:
-            raise NotionClientError(f"Output record validation failed:\n{error}") from error
+            raise NotionClientError(
+                f"Output record validation failed:\n{format_validation_error(error)}"
+            ) from error
 
     @staticmethod
     def _rich_text_property(value: str | None) -> dict[str, list[dict[str, Any]]]:
         if value is None or value == "":
             return {"rich_text": []}
-        return {"rich_text": [{"type": "text", "text": {"content": value}}]}
+        return {"rich_text": NotionClient._text_rich_content(value)}
 
     @staticmethod
     def _build_properties(record: dict[str, Any]) -> dict[str, Any]:
         return {
             "Title": {
-                "title": [{"type": "text", "text": {"content": record["title"]}}]
+                "title": NotionClient._text_rich_content(record["title"])
             },
             "Project ID": NotionClient._rich_text_property(record["project_id"]),
             "Source ID": NotionClient._rich_text_property(record["source_id"]),
@@ -260,11 +379,17 @@ def load_output_record(file_path: str | Path) -> dict[str, Any]:
         with path.open("r", encoding="utf-8") as input_file:
             record = json.load(input_file)
     except FileNotFoundError as error:
-        raise NotionClientError(f"Output record file not found: {file_path}") from error
+        raise NotionClientError(f"Output record file not found: {safe_file_label()}") from error
     except json.JSONDecodeError as error:
-        raise NotionClientError(f"Malformed JSON in output record: {file_path}") from error
+        raise NotionClientError(
+            f"Malformed JSON in output record: {safe_file_label()}"
+        ) from error
+    except UnicodeDecodeError as error:
+        raise NotionClientError("Output record is not valid UTF-8") from error
     except OSError as error:
-        raise NotionClientError(f"Could not read output record {file_path}: {error}") from error
+        raise NotionClientError(
+            f"Could not read output record {safe_file_label()}: {type(error).__name__}"
+        ) from error
 
     if not isinstance(record, dict):
         raise NotionClientError("Output record JSON must contain an object")
@@ -282,6 +407,11 @@ def main() -> int:
         help="Read the configured Notion data source",
     )
     actions.add_argument(
+        "--schema-check",
+        action="store_true",
+        help="Check the configured data source against the delivery schema",
+    )
+    actions.add_argument(
         "--deliver",
         metavar="OUTPUT_RECORD_JSON",
         help="Deliver one local output record to Notion",
@@ -293,6 +423,10 @@ def main() -> int:
         if args.connection_test:
             response = client.test_connection()
             print(f"Notion connection successful: {response.get('object', 'response')}")
+        elif args.schema_check:
+            report = client.verify_schema()
+            print(json.dumps(report, indent=2, sort_keys=True))
+            return 0 if report["compatible"] else 1
         else:
             record = load_output_record(args.deliver)
             response = client.create_storyboard(record)

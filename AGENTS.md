@@ -66,9 +66,15 @@ ai-content-storyboard-studio/
 ├── DESIGN.md
 ├── FUTURE_DEVELOPMENT.md
 ├── OBSERVATIONS.md
+├── RESEARCH_FINDINGS.md
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
+├── .pre-commit-config.yaml
+├── .github/
+│   └── workflows/ci.yml
+├── prompts/
+│   └── storyboard_system_prompt.txt
 ├── src/
 │   ├── __init__.py
 │   ├── input_validation.py
@@ -76,14 +82,21 @@ ai-content-storyboard-studio/
 │   ├── output_validation.py
 │   ├── notion_client.py
 │   ├── integration.py
-│   └── evidence.py
+│   ├── evidence.py
+│   └── error_formatting.py
 ├── examples/
 │   ├── input_valid.json
 │   ├── input_invalid.json
 │   ├── llm_response.json
 │   └── output_record.json
 ├── tests/
-└── evidence/
+├── evidence/
+├── scripts/
+├── docs/
+│   ├── ILLUSTRATION_INDEX.md
+│   ├── VERIFICATION_HISTORY.md
+│   └── diagrams/
+└── ...
 ```
 
 Keep responsibilities separated and avoid unnecessary files or architectural complexity.
@@ -134,8 +147,8 @@ These commands must be verified and updated during implementation.
 - The project can be reproduced in a clean environment.
 - The Day 5 presentation and repository submission are prepared.
 - The Day 3 end-to-end workflow and live integration evidence are complete.
-- Day 4 regression, failure, security, metrics and schema-compatibility verification remains.
-- Day 5 reproducibility verification, final review, presentation and submission remain.
+- Day 4 regression, failure, security, metrics and schema-compatibility verification are complete.
+- Final artifact curation and clean-environment reproducibility are complete. Remote CI execution, presentation and submission remain.
 
 See `DESIGN.md` for detailed success criteria and trust boundaries.
 
@@ -175,12 +188,18 @@ Do not include secrets in logs, screenshots or evidence files.
 
 Maintain `OBSERVATIONS.md` as the project’s engineering and research notebook.
 
+Maintain `RESEARCH_FINDINGS.md` when meaningful new learning, engineering findings or research conclusions emerge. Keep it thematic and cross-reference stable observation and future-development IDs.
+
+For meaningful diagrams, verify both XML validity and visual/conceptual correctness. When a local renderer is unavailable, perform a careful manual review and report that limitation; do not treat syntax validation alone as visual verification.
+
 - Record new observations as they arise.
 - Keep existing observation IDs stable.
 - Retain and update resolved observations rather than deleting them.
 - Distinguish experimental findings from assumptions, design decisions and theoretical limitations.
 - Do not allow observations to automatically expand the current implementation scope.
 - Never record secrets, credentials or private identifiers.
+
+For substantial discoveries, record the observation, preserve relevant evidence, explain the underlying technical concept, include before-and-after code where useful, add an illustration when it improves understanding, update `docs/ILLUSTRATION_INDEX.md`, record meaningful independent verification results in `docs/VERIFICATION_HISTORY.md`, and state unresolved limitations explicitly. Do not require extensive documentation or illustrations for trivial changes.
 
 ## 10. Out-of-Scope Work
 

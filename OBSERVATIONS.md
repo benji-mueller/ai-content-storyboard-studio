@@ -1,7 +1,7 @@
 # Engineering and Research Observations
 
-**Project:** AI Content & Storyboard Studio  
-**Purpose:** Preserve technical findings, experimental results, design decisions, limitations and open research questions.  
+**Project:** AI Content & Storyboard Studio
+**Purpose:** Preserve technical findings, experimental results, design decisions, limitations and open research questions.
 **Scope:** Version 1 observations are evidence-based and do not automatically expand implementation scope.
 
 ## O01 — Pydantic validates structure, not factual accuracy
@@ -479,7 +479,237 @@
 - **Date / project day:** Day 3 Notion customization
 - **Category:** External compatibility risk
 - **Status:** potential limitation
-- **Observation:** During interface customization, the Notion property `Duration (seconds)` was observed renamed to `Duration (sec)`. This illustrates a potential compatibility failure because the application uses exact property names. An actual delivery failure was not reproduced, and restoration of the original name has not been independently verified here.
+- **Observation:** During interface customization, the Notion property `Duration (seconds)` was observed renamed to `Duration (sec)`. The verified follow-up check confirmed restoration of all 13 expected Notion property names and types. This still illustrates a potential compatibility failure because the application uses exact property names; an actual delivery failure was not reproduced.
 - **Impact:** External schema changes can break property mapping even when local validation and mocked regression tests pass.
 - **Current V1 decision:** Preserve the documented exact property mapping and distinguish local tests from live external schema compatibility checks.
 - **Future improvement:** F30.
+
+## O49 — Documentation changes can introduce inconsistencies elsewhere
+
+- **Date / project day:** Day 4
+- **Category:** Documentation reliability
+- **Status:** observed
+- **Observation:** Updating one project document can leave stale status statements, repository maps or cross-references in another document.
+- **Impact:** Documentation must be checked as a connected set rather than treated as isolated files.
+- **Current V1 decision:** Verify relevant maps, identifiers, links and implementation-status statements after documentation changes.
+- **Future improvement:** F31.
+
+## O50 — Untracked files can be missed by ordinary Git diff checks
+
+- **Date / project day:** Day 4
+- **Category:** Verification finding
+- **Status:** observed
+- **Observation:** Standard `git diff --check` does not inspect untracked files. Staged verification later exposed whitespace issues that earlier checks did not report.
+- **Impact:** New files need explicit whitespace and content checks before they are considered verified.
+- **Current V1 decision:** Check untracked files directly and use staging-aware verification when appropriate.
+- **Future improvement:** F31.
+
+## O51 — Manual credential checks depend on human discipline
+
+- **Date / project day:** Day 4
+- **Category:** Security limitation
+- **Status:** potential limitation
+- **Observation:** Manual inspection can reduce accidental credential exposure, but its reliability depends on consistently remembering every relevant location and file type.
+- **Impact:** Human review alone may miss a secret in future code, evidence or Git history.
+- **Current V1 decision:** Do not access or record real credentials; treat automated secret scanning as a future control.
+- **Future improvement:** F32.
+
+## O52 — Test quality matters more than test quantity
+
+- **Date / project day:** Day 4
+- **Category:** Testing methodology
+- **Status:** design decision
+- **Observation:** A large test count is not sufficient if tests exercise the wrong object, make incorrect assumptions or assert only that an exception occurred.
+- **Impact:** Meaningful tests need correct inputs, precise boundaries and assertions tied to contract behavior.
+- **Current V1 decision:** Prefer focused tests with structured error assertions and independent review.
+- **Future improvement:** F25 and F31.
+
+## O53 — Structured validation errors enable precise verification
+
+- **Date / project day:** Day 4
+- **Category:** Testing finding
+- **Status:** observed
+- **Observation:** Pydantic `ValidationError.errors()` exposes field locations and error types, allowing tests to verify the intended failure rather than a human-readable message.
+- **Impact:** Tests are more precise and less brittle across wording changes.
+- **Current V1 decision:** Use structured location and type assertions where they clarify contract behavior.
+- **Future improvement:** Extend this style across remaining permanent test modules.
+
+## O54 — Expected-failure tests preserve known implementation gaps
+
+- **Date / project day:** Day 4
+- **Category:** Testing methodology
+- **Status:** observed
+- **Observation:** A strict `xfail` preserved the known invalid-UTF-8 CLI defect while the application was still uncorrected.
+- **Impact:** The gap remained visible without being mistaken for a passing requirement.
+- **Current V1 decision:** Use strict expected failures only for confirmed, documented gaps and remove them after correction.
+- **Future improvement:** F31.
+
+## O55 — Boundary testing exposed unhandled UnicodeDecodeError
+
+- **Date / project day:** Day 4
+- **Category:** Confirmed implementation defect
+- **Status:** resolved
+- **Observation:** An invalid UTF-8 LLM response file caused an unhandled `UnicodeDecodeError` in the output-validation CLI. A boundary test reproduced it.
+- **Impact:** A malformed local file could produce a traceback instead of a controlled exit code and category.
+- **Current V1 decision:** Convert the decode failure into a clear validation error and return exit code 1; retain regression tests.
+- **Future improvement:** Apply the same boundary discipline to later modules.
+
+## O56 — Exact substring matching does not guarantee quotation completeness
+
+- **Date / project day:** Day 4
+- **Category:** Traceability limitation
+- **Status:** potential limitation
+- **Observation:** A shorter phrase can still be an exact substring even when it omits surrounding punctuation or context. Exact matching also cannot prove that all scene claims are supported.
+- **Impact:** Quote validation is a traceability control, not a completeness or factual-accuracy test.
+- **Current V1 decision:** Preserve exact substring rules and require human review.
+- **Future improvement:** F21 and F22.
+
+## O57 — AI-generated tests require independent verification
+
+- **Date / project day:** Day 4
+- **Category:** Development methodology
+- **Status:** observed
+- **Observation:** A generated test initially assumed that removing terminal punctuation would make a quote invalid, although the shortened text remained an exact substring.
+- **Impact:** AI-generated tests can encode incorrect assumptions about contracts and implementation semantics.
+- **Current V1 decision:** Review test premises independently and align assertions with the documented rule.
+- **Future improvement:** O31, O52 and F25.
+
+## O58 — Strict xfail markers prevent silent stale expectations
+
+- **Date / project day:** Day 4
+- **Category:** Testing methodology
+- **Status:** observed
+- **Observation:** A strict xfail failed the test run if the expected defect unexpectedly passed, preventing a corrected defect from remaining silently classified as expected.
+- **Impact:** Expected-failure status remains reviewable and temporary.
+- **Current V1 decision:** Use `strict=True` and remove the marker after the implementation is corrected.
+- **Future improvement:** F31.
+
+## O59 — A passing mutation test can compare the wrong object
+
+- **Date / project day:** Day 4
+- **Category:** Confirmed test defect
+- **Status:** resolved
+- **Observation:** The original mutation test snapshotted an input dictionary that was never passed to the functions under test, processed a different validated object and still passed.
+- **Impact:** The test did not establish that the application preserved the actual input or response objects.
+- **Current V1 decision:** Snapshot the actual `InputData` model after contextual validation and the actual `StoryboardResponse` model before final-output construction; retain a separate snapshot of the original response dictionary.
+- **Future improvement:** Continue reviewing test subject identity, not only assertion syntax.
+
+## O60 — Each independently accessible boundary needs validation
+
+- **Date / project day:** Day 4
+- **Category:** Testing design
+- **Status:** design decision
+- **Observation:** Input files, LLM response files, validated models, final records and CLI entry points are separate boundaries and can fail differently.
+- **Impact:** Passing one boundary test does not establish safe behavior at another boundary.
+- **Current V1 decision:** Test local file loading, model validation, contextual checks, final-record construction and CLI error handling separately.
+- **Future improvement:** F31 and the Day 4 regression suite.
+
+## O61 — Required fields do not necessarily guarantee meaningful content
+
+- **Date / project day:** Day 4
+- **Category:** Contract ambiguity
+- **Status:** open question
+- **Observation:** Scene content fields are required and strictly typed, but the current contract does not explicitly require non-empty values for visual direction, narration or on-screen text.
+- **Impact:** A structurally valid scene can still contain empty creative content.
+- **Current V1 decision:** Do not add stricter non-empty rules without contract approval; leave quality review to humans.
+- **Future improvement:** Clarify content-quality requirements in a future contract revision.
+
+## O62 — Automated tests can reveal missing business requirements
+
+- **Date / project day:** Day 4
+- **Category:** Requirements discovery
+- **Status:** observed
+- **Observation:** Testing exposed questions about narration feasibility, quote completeness, semantic scene classification and final scene numbering that were not fully represented by the original structural rules.
+- **Impact:** Tests can identify requirements gaps, but a discovered question is not automatically authorization to expand V1.
+- **Current V1 decision:** Record the ambiguity and preserve the current approved scope.
+- **Future improvement:** F27, F28 and F31.
+
+## O63 — Retained defect tests create regression protection
+
+- **Date / project day:** Day 4
+- **Category:** Testing outcome
+- **Status:** resolved
+- **Observation:** After correcting UTF-8 handling and final scene numbering, the tests that exposed those defects were retained and now pass in the complete suite.
+- **Impact:** Future changes are less likely to reintroduce the same defects unnoticed.
+- **Current V1 decision:** Keep focused regression tests with the permanent suite.
+- **Future improvement:** Expand coverage without optimizing for test count alone; see O52 and F31.
+
+## O64 — Technically valid SVG can contain incorrect visual logic
+
+- **Date / project day:** Day 4
+- **Category:** Diagram review finding
+- **Status:** observed
+- **Observation:** The duplicate-detection SVG was XML-valid but incorrectly connected the no-duplicate path to the stop path.
+- **Impact:** Syntax validation alone can preserve a conceptually false explanation.
+- **Current V1 decision:** Review diagram semantics and visible workflow direction in addition to XML parsing.
+- **Future improvement:** F31.
+
+## O65 — Correct numerical data can be shown with misleading proportions
+
+- **Date / project day:** Day 4
+- **Category:** Diagram review finding
+- **Status:** observed
+- **Observation:** The execution-time chart used correct measurements but overstated the remaining processing segment visually.
+- **Impact:** A chart can communicate an incorrect relative impression even when its labels contain correct numbers.
+- **Current V1 decision:** Calculate bar widths from recorded durations and provide a separate exact-value legend.
+- **Future improvement:** Apply visual-data review to future evidence diagrams.
+
+## O66 — Rendering reveals defects that XML validation cannot detect
+
+- **Date / project day:** Day 4
+- **Category:** Diagram review finding
+- **Status:** observed
+- **Observation:** Visual inspection identified clipped text, overlapping labels, unintended black fill and unsupported symbols that XML parsing did not detect.
+- **Impact:** SVG verification needs syntax checks plus rendering and conceptual review when a renderer is available.
+- **Current V1 decision:** Review meaningful diagrams visually or manually when local rendering is unavailable.
+- **Future improvement:** F31.
+
+## O67 — Concrete examples support reusable learning documentation
+
+- **Date / project day:** Day 4
+- **Category:** Documentation design
+- **Status:** design decision
+- **Observation:** Before-and-after code snippets and focused illustrations make defects, corrections and boundaries easier to revisit.
+- **Impact:** The research document becomes more useful as a learning resource, although no learning outcome has been measured.
+- **Current V1 decision:** Add simplified, clearly labeled examples tied to actual modules, tests and evidence.
+- **Future improvement:** Refine the research resource without treating readability improvements as measured educational outcomes.
+
+## O68 — File-existence verification does not establish Markdown link correctness
+
+- **Date / project day:** Day 4
+- **Category:** Documentation verification
+- **Status:** observed
+- **Observation:** A malformed `FUTURE_DEVELOPMENT.md` link containing an editing placeholder remained after a reported file-existence verification. The target file existed, but the Markdown link itself was not correctly formed.
+- **Impact:** Checking that a local target exists is a different operation from checking Markdown link syntax and rendering semantics.
+- **Current V1 decision:** Perform both checks separately for research documentation and distinguish their results.
+- **Future improvement:** F31.
+
+## O69 — Precise terminology matters for reusable learning material
+
+- **Date / project day:** Day 4
+- **Category:** Documentation and testing terminology
+- **Status:** design decision
+- **Observation:** The project’s non-mutation test checks whether actual validated objects remain unchanged. This is different from mutation testing, where test subjects are deliberately modified to evaluate test strength.
+- **Impact:** Imprecise terminology can teach the wrong engineering technique and make test claims difficult to interpret.
+- **Current V1 decision:** Use “non-mutation check” for the project test and reserve “mutation testing” for the established testing technique.
+- **Future improvement:** Keep project-specific examples explicitly labeled as simplified; see F31.
+
+## O70 — Programming explanations support knowledge transfer
+
+- **Date / project day:** Day 4
+- **Category:** Documentation design
+- **Status:** design decision
+- **Observation:** Explaining concepts such as references, strict types, structured errors, fixtures and SVG verification alongside project-specific defects is intended to make the research document reusable for future learning and knowledge transfer.
+- **Impact:** The document can connect implementation decisions to underlying programming concepts, but no educational outcome has been measured.
+- **Current V1 decision:** Keep the technical learning section concise, project-linked and explicit about illustrative snippets and limitations.
+- **Future improvement:** Continue refining the learning resource without treating documentation changes as measured learning gains; see O67 and F31.
+
+## O71 — Documentation is a parallel engineering activity
+
+- **Date / project day:** Day 4
+- **Category:** Development methodology
+- **Status:** design decision
+- **Observation:** Discoveries, corrections, technical concepts and verification results are preserved alongside application development rather than reconstructed afterward.
+- **Impact:** Documentation can preserve context and support later review, but its effects on learning outcomes and productivity have not been measured.
+- **Current V1 decision:** Maintain observations, evidence references, verification history and useful illustrations in parallel with implementation work.
+- **Future improvement:** Continue the methodology only where it adds understanding or traceability; do not expand documentation for trivial changes.
